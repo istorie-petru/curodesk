@@ -51,6 +51,10 @@
   "queries": 8,
   "best_ms": 5.0
  },
+ "GET /api/v1/feeds/episodes": {
+  "queries": 16,
+  "best_ms": 4.5
+ },
  "GET /api/v1/feeds/items": {
   "queries": 5,
   "best_ms": 4.8

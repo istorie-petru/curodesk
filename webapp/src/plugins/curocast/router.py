@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 
-from . import comics, feeds, collections as feeds_collections, podcasts
+from . import comics, episodes as webcomic, feeds, collections as feeds_collections, podcasts
 from ... import plugins
 from ...deps import get_db, picture_db, templates
 
@@ -62,7 +62,7 @@ def new_collection(body: dict[str, Any] = Body(...), conn=Depends(get_db)) -> di
 
 @router.patch("/curocast/data/collections/{uid}")
 def change_collection(uid: str, body: dict[str, Any] = Body(...), conn=Depends(get_db)) -> dict[str, Any]:
-    return _run(feeds_collections.change, conn, uid, {k: v for k, v in body.items() if k in ("name", "icon", "keywords", "sources", "add", "leave")})
+    return _run(feeds_collections.change, conn, uid, {k: v for k, v in body.items() if k in ("name", "icon", "keywords", "kinds", "sources", "add", "leave")})
 
 
 @router.delete("/curocast/data/collections/{uid}")
@@ -119,7 +119,32 @@ def follow(body: dict[str, Any] = Body(...), conn=Depends(get_db)) -> dict[str, 
 
 @router.patch("/curocast/data/feeds/{uid}")
 def change(uid: str, body: dict[str, Any] = Body(...), conn=Depends(get_db)) -> dict[str, Any]:
-    return _run(feeds.change_source, conn, uid, {k: v for k, v in body.items() if k in ("title", "keyword", "importance", "keep_limit", "pinned", "shape_pick", "every_pick")})
+    was = _run(feeds.get_source, conn, uid)
+    now = _run(feeds.change_source, conn, uid, {k: v for k, v in body.items() if k in ("title", "keyword", "importance", "keep_limit", "pinned", "shape_pick",
+                                                                                      "every_pick", "tidy", "links", "archive", "chapters")})
+    if now["archive"] and not was["archive"]:  # "Every episode, kept in Tracker" just turned on: the earlier episodes come in the background
+        webcomic.fetch_archive(conn, uid)
+    return now
+
+
+# ---- a webcomic's whole run (episodes.py): the earlier episodes, its chapters, one comic in Tracker ----
+@router.post("/curocast/data/feeds/{uid}/archive")
+def fetch_archive(uid: str, conn=Depends(get_db)) -> dict[str, bool]:
+    return {"started": _run(webcomic.fetch_archive, conn, uid)}
+
+
+@router.get("/curocast/data/feeds/{uid}/chapters")
+def chapters(uid: str, rule: str | None = None, conn=Depends(get_db)) -> dict[str, Any]:
+    """The feed's episodes in chapters; `rule` tries one before it is kept (the Details' chapters row)."""
+    if rule is not None:
+        rule = _run(webcomic.check_rule, rule)
+    return {"chapters": _run(webcomic.chapters, conn, uid, rule)}
+
+
+@router.post("/curocast/data/feeds/{uid}/to-tracker")
+def to_tracker(uid: str, conn=Depends(get_db)) -> dict[str, Any]:
+    started = _run(webcomic.to_tracker, conn, uid)
+    return {"started": started, "track_uid": _run(feeds.get_source, conn, uid)["track_uid"]}
 
 
 # A picture of its own for a feed or podcast (its Details): the file itself as the body; GET serves whichever picture it shows.

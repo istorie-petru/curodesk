@@ -155,6 +155,8 @@ class FeedCollection(Model):
     name: str
     icon: str
     keywords: list[str]
+    kinds: list[str] = []
+    """The kinds it gathers by themselves (feature feeds.podcasts): every feed shown as one of them joins `by_keyword`."""
     sources: list[str]
     by_keyword: list[str]
     new: int
@@ -162,3 +164,33 @@ class FeedCollection(Model):
 
 class FeedCollections(Model):
     items: list[FeedCollection]
+
+
+class PodcastEpisode(Model):
+    """A podcast's episode (feature feeds.podcasts); `show` is the uid of its podcast. `duration` and `position` are seconds; the place
+    goes back to 0 once heard to the end. `new`: it still calls for attention; `read` and `played` come together by hearing it."""
+
+    uid: str
+    show: str
+    show_title: str
+    title: str
+    link: str
+    published: str
+    summary: str
+    audio_type: str
+    audio_bytes: int
+    duration: int
+    position: int
+    played: bool
+    new: bool
+    read: bool
+    starred: bool
+    heard_at: str
+    has_audio: bool
+
+
+class PodcastEpisodes(Model):
+    """`next` is what `before` takes for the page after this one, empty at the end."""
+
+    items: list[PodcastEpisode]
+    next: str

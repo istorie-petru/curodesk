@@ -21,6 +21,7 @@ import org.curodav.sdk.api.FeedItem
 import org.curodav.sdk.api.FeedSource
 import org.curodav.sdk.api.FeedLink
 import org.curodav.sdk.api.FeedCollection
+import org.curodav.sdk.api.PodcastEpisode
 
 /** A read, seen or star change made here that the server has not heard yet. */
 @Serializable
@@ -35,7 +36,9 @@ data class Kept(val sources: List<FeedSource> = emptyList(), val items: List<Fee
                 /** What the server can do (`/api/v1/server` features), read at each sync; every new control asks [can]. */
                 val features: List<String> = emptyList(),
                 /** The plugins that are on (Settings, Plugins on the web), such as pineart for Save to Art. */
-                val plugins: List<String> = emptyList()) {
+                val plugins: List<String> = emptyList(),
+                /** The podcasts' episodes (feature feeds.podcasts): the newest and those started, with where each was left. */
+                val episodes: List<PodcastEpisode> = emptyList()) {
     fun can(feature: String) = feature in features
 
     companion object {
@@ -116,7 +119,10 @@ class FeedsStore private constructor(context: Context) {
             val links = client.api.listLinks().items.filterNot { l -> l.keywords.any { it.equals("NSFW", ignoreCase = true) } }
             // A change made while reading stays waiting and shows over what was read.
             val collections = if ("feeds.collections" in features) client.api.listFeedCollections().items else emptyList()
-            writing.withLock { keep { it.copy(sources = sources, items = items, links = links, collections = collections, features = features, plugins = server.plugins, read = System.currentTimeMillis()) } }
+            val episodes = if ("feeds.podcasts" in features) Episodes.merge(client.api.listPodcastEpisodes(state = "progress").items,
+                client.api.listPodcastEpisodes(state = "all", limit = 200).items) else emptyList()
+            writing.withLock { keep { it.copy(sources = sources, items = items, links = links, collections = collections, features = features, plugins = server.plugins,
+                episodes = episodes, read = System.currentTimeMillis()) } }
             _state.update { it.copy(syncing = false, offline = false, needsPairing = false, problem = null) }
         } catch (e: Exception) {
             _state.update { it.copy(syncing = false, offline = e is IOException, needsPairing = e is ApiException && e.status == 403,
@@ -148,6 +154,12 @@ class FeedsStore private constructor(context: Context) {
             keep { it.copy(sharedLinks = it.sharedLinks - url) }
         }
     }
+
+    /** The server's answer about an episode (a place reported, a mark) takes its place in the list. */
+    fun placed(e: PodcastEpisode) = keep { it.copy(episodes = Episodes.placed(it.episodes, e)) }
+
+    /** The episodes of one podcast read now, older ones too, joining those the phone had. */
+    fun shown(more: List<PodcastEpisode>) = keep { it.copy(episodes = Episodes.merge(it.episodes, more)) }
 
     /** A page shared from the browser; saved at once when the server is there, kept until it is when not. */
     fun share(url: String) = keep { it.copy(sharedLinks = (it.sharedLinks + url).distinct()) }

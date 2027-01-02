@@ -680,3 +680,52 @@ def _add_video(conn: sqlite3.Connection, chosen: dict[str, Any], kind: str, stat
         return {"uid": twin, "file": target.relative_to(root).as_posix()}
     made = api_discover.add(conn, {**chosen, "status": status})
     return {**made, "file": target.relative_to(root).as_posix()}
+
+
+# ---- chapters from elsewhere (István 2027-01-02: a webcomic followed in Feeds saved as a local comic) ----
+
+def _joined_file(conn: sqlite3.Connection, uid: str) -> tuple[str, Path | None]:
+    """(edition uid, its joined .cbz) of a Manga or Comic entry; ("", None) when it has no edition, (uid, None) when no file."""
+    entry = db.get_citation_raw(conn, uid)
+    if entry is None or entry.get("type") not in ("manga", "comic"):
+        raise KeyError(uid)
+    editions = db.list_editions(conn, uid)
+    if not editions:
+        return "", None
+    found = media_books.file_for(conn, editions[0]["uid"], "cbz")
+    return editions[0]["uid"], (found[0] if found and found[0].suffix.lower() == ".cbz" else None)
+
+
+def comic_chapters(conn: sqlite3.Connection, uid: str) -> list[str]:
+    """The chapter numbers the entry's joined comic file holds ([] with no file)."""
+    from . import manga_folder
+
+    _, path = _joined_file(conn, uid)
+    return [str(c.get("number") or "") for c in manga_folder.contents(path)["chapters"] if isinstance(c, dict)] if path else []
+
+
+def add_comic_chapters(conn: sqlite3.Connection, uid: str, files: list[tuple[Path, str, list[str]]], title: str) -> dict[str, Any]:
+    """Joins chapter files [(path, name, folders)] into the entry's one .cbz (made now when it has none), keeping the chapters it
+    held; a chapter number it held is replaced by the new file only when that one has more pages is left to manga_folder.join's
+    rule (it keeps what it had). ValueError when the entry's file is a comic not made of chapters."""
+    import uuid
+
+    from . import manga_folder
+
+    edition_uid, existing = _joined_file(conn, uid)
+    if existing is not None and not manga_folder.contents(existing)["chapters"]:
+        raise ValueError("That entry already has a comic file that is not made of chapters")
+    joined = _room(conn) / f"{uuid.uuid4().hex}--joined.cbz"
+    try:
+        counts = manga_folder.join(files, joined, title, {"authors": []}, existing, None)
+        if not edition_uid:
+            edition_uid = db.save_edition(conn, uid, {"publisher": "", "isbn": ""})
+        entry = db.get_citation_raw(conn, uid) or {}
+        with open(joined, "rb") as stream:
+            store = media_books.store_file if media_books.uses_calibre(conn, entry.get("type") or "manga") else db.set_edition_file
+            error = store(conn, edition_uid, stream, f"{title}.cbz")
+        if error:
+            raise ValueError(error)
+    finally:
+        _drop_path(joined)
+    return counts

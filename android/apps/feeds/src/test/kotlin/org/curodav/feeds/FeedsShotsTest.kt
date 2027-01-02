@@ -52,12 +52,14 @@ class FeedsShotsTest {
             FeedItem("v1", "yt", "History Matters", "History", "medium", "The fall of Rome", "https://www.youtube.com/watch?v=aaa", published = "2026-12-31T07:00:00", shape = "videos", pictures = 1),
             FeedItem("p1", "ana", "Ana", "", "medium", "", "https://mastodon.social/@ana/1", published = "2026-12-31T06:00:00", shape = "posts", blocks = post),
             FeedItem("a2", "blog", "Slow History", "History", "high", "On maps", "https://slow.example/maps", published = "2026-12-30T06:00:00", summary = "Maps lie a little, always.", starred = true))
-        val kept = Kept(sources, items, read = System.currentTimeMillis(), collections = listOf(FeedCollection("c1", "Reading", "book", listOf("history"), listOf("toon"), listOf("blog", "yt"), 3)),
+        val kept = Kept(sources, items, read = System.currentTimeMillis(), collections = listOf(FeedCollection("c1", "Reading", "book", listOf("history"), sources = listOf("toon"), by_keyword = listOf("blog", "yt"), new = 3)),
             features = listOf("feeds.write", "feeds.kinds", "feeds.collections", "feeds.pins"), plugins = listOf("curocast", "pineart"))
         val dir = ApplicationProvider.getApplicationContext<android.content.Context>().filesDir
         File(dir, "feeds.json").writeText(Json.encodeToString(Kept.serializer(), kept))
         // The store is one per process: another test may have made it from its own copy.
         FeedsStore::class.java.getDeclaredField("one").apply { isAccessible = true }.set(null, null)
+    // made now from this test's files, before anything left from an earlier test can make it from its own
+    FeedsStore.get(ApplicationProvider.getApplicationContext())
     }
 
     @Test fun everyKindFollowingAndTheReader() {

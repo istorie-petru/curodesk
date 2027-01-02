@@ -6,6 +6,8 @@ files the feeds it adds by their folder the same way. The keyword itself stays o
 
 A collection may also carry keywords (István 2026-12-31): every feed or podcast filed under one of them joins it by itself, now and
 when followed later, beside the ones picked by hand. Its icon is any Lucide icon, picked as Curotrack's collections pick theirs.
+It may also gather kinds (István 2027-01-02): "Videos" brings every video feed (YouTube), "Episodes" every webcomic, with no page
+of their own; a collection of one kind is drawn as that kind's page.
 
 The rows keep Curocast's one rule: opening only quiets (seen), read is set by hand or, for an episode, by hearing past three quarters.
 """
@@ -17,7 +19,7 @@ import sqlite3
 import uuid
 from typing import Any
 
-from . import feeds, podcasts
+from . import feeds, kinds as feed_kinds, podcasts
 
 TABLES_SQL = """
 CREATE TABLE IF NOT EXISTS feed_collections (
@@ -50,6 +52,12 @@ def own_columns(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE feed_collections ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")  # noqa: S608 (this module's own names)
     if "pinned" not in {r[1] for r in conn.execute("PRAGMA table_info(feed_sources)")}:
         conn.execute("ALTER TABLE feed_sources ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+
+
+def kind_column(conn: sqlite3.Connection) -> None:
+    """Curocast migration 9: the kinds a collection gathers by themselves. Idempotent."""
+    if "kinds" not in {r[1] for r in conn.execute("PRAGMA table_info(feed_collections)")}:
+        conn.execute("ALTER TABLE feed_collections ADD COLUMN kinds TEXT NOT NULL DEFAULT ''")
 
 
 def tables(conn: sqlite3.Connection) -> None:
@@ -116,6 +124,21 @@ def _clean_keywords(value: Any) -> str:
     return ",".join(words)
 
 
+KINDS = (*feed_kinds.SHAPES, "podcast")
+
+
+def _clean_kinds(value: Any) -> str:
+    """The kinds as stored: each once, joined by commas, among KINDS."""
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise feeds.FeedsError("invalid", "kinds is a list of kinds")
+    picked = [k for k in dict.fromkeys(v.strip().lower() for v in value) if k]
+    if any(k not in KINDS for k in picked):
+        raise feeds.FeedsError("invalid", "kinds are among " + ", ".join(KINDS))
+    return ",".join(picked)
+
+
 def _words(stored: str) -> list[str]:
     return [w for w in (stored or "").split(",") if w]
 
@@ -128,12 +151,12 @@ def _sources(conn: sqlite3.Connection, value: Any) -> list[str]:
 
 
 def _followed(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    return conn.execute("SELECT uid, LOWER(TRIM(keyword)) AS keyword FROM feed_sources WHERE deleted_at = '' ORDER BY LOWER(title)").fetchall()
+    return conn.execute("SELECT uid, LOWER(TRIM(keyword)) AS keyword, kind, shape, shape_pick FROM feed_sources WHERE deleted_at = '' ORDER BY LOWER(title)").fetchall()
 
 
 def list_all(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Every collection in the sidebar's order: its sources picked by hand (`sources`), those its keywords bring (`by_keyword`, not
-    already picked), its icon and keywords, and what in it still calls (unread, not yet opened or played)."""
+    """Every collection in the sidebar's order: its sources picked by hand (`sources`), those its keywords or kinds bring (`by_keyword`,
+    not already picked), its icon, keywords and kinds, and what in it still calls (unread, not yet opened or played)."""
     followed = _followed(conn)
     picked: dict[str, list[str]] = {}
     for row in conn.execute("SELECT cs.collection_uid, cs.source_uid FROM feed_collection_sources cs JOIN feed_sources s ON s.uid = cs.source_uid "
@@ -142,9 +165,10 @@ def list_all(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     calls = dict(conn.execute("SELECT source_uid, COUNT(*) FROM feed_items WHERE is_read = 0 AND seen = 0 GROUP BY source_uid").fetchall())
     out = []
     for r in conn.execute("SELECT * FROM feed_collections ORDER BY position, LOWER(name)"):
-        mine, words = picked.get(r["uid"], []), _words(r["keywords"])
-        brought = [f["uid"] for f in followed if f["keyword"] and f["keyword"] in words and f["uid"] not in mine]
-        out.append({"uid": r["uid"], "name": r["name"], "icon": r["icon"], "keywords": words, "sources": mine, "by_keyword": brought,
+        mine, words, gathers = picked.get(r["uid"], []), _words(r["keywords"]), _words(r["kinds"])
+        brought = [f["uid"] for f in followed if f["uid"] not in mine
+                   and ((f["keyword"] and f["keyword"] in words) or (gathers and feed_kinds.shape(f) in gathers))]
+        out.append({"uid": r["uid"], "name": r["name"], "icon": r["icon"], "keywords": words, "kinds": gathers, "sources": mine, "by_keyword": brought,
                     "new": sum(calls.get(u, 0) for u in mine + brought)})
     return out
 
@@ -157,7 +181,7 @@ def get(conn: sqlite3.Connection, uid: str) -> dict[str, Any]:
 
 
 def members(conn: sqlite3.Connection, uid: str) -> list[str]:
-    """Every source the collection gathers: picked by hand or brought by a keyword."""
+    """Every source the collection gathers: picked by hand or brought by a keyword or a kind."""
     found = get(conn, uid)
     return found["sources"] + found["by_keyword"]
 
@@ -168,15 +192,16 @@ def create(conn: sqlite3.Connection, fields: dict[str, Any]) -> dict[str, Any]:
         raise feeds.FeedsError("exists", f"A collection named {name} exists already")
     sources = _sources(conn, fields.get("sources", []))
     icon, keywords = _clean_icon(fields.get("icon")), _clean_keywords(fields.get("keywords", []))
+    gathers = _clean_kinds(fields.get("kinds", []))
     uid = _make(conn, name)
-    conn.execute("UPDATE feed_collections SET icon = ?, keywords = ? WHERE uid = ?", (icon, keywords, uid))
+    conn.execute("UPDATE feed_collections SET icon = ?, keywords = ?, kinds = ? WHERE uid = ?", (icon, keywords, gathers, uid))
     conn.executemany("INSERT OR IGNORE INTO feed_collection_sources (collection_uid, source_uid) VALUES (?, ?)", [(uid, s) for s in sources])
     conn.commit()
     return get(conn, uid)
 
 
 def change(conn: sqlite3.Connection, uid: str, fields: dict[str, Any]) -> dict[str, Any]:
-    """Changes what `fields` names: name, icon, keywords, sources (all the hand-picked ones), or add / leave (some sources in or out)."""
+    """Changes what `fields` names: name, icon, keywords, kinds, sources (all the hand-picked ones), or add / leave (some sources in or out)."""
     get(conn, uid)
     if "name" in fields:
         name = _clean_name(fields["name"])
@@ -188,6 +213,8 @@ def change(conn: sqlite3.Connection, uid: str, fields: dict[str, Any]) -> dict[s
         conn.execute("UPDATE feed_collections SET icon = ? WHERE uid = ?", (_clean_icon(fields["icon"]), uid))
     if "keywords" in fields:
         conn.execute("UPDATE feed_collections SET keywords = ? WHERE uid = ?", (_clean_keywords(fields["keywords"]), uid))
+    if "kinds" in fields:
+        conn.execute("UPDATE feed_collections SET kinds = ? WHERE uid = ?", (_clean_kinds(fields["kinds"]), uid))
     if "sources" in fields:
         sources = _sources(conn, fields["sources"])
         conn.execute("DELETE FROM feed_collection_sources WHERE collection_uid = ?", (uid,))

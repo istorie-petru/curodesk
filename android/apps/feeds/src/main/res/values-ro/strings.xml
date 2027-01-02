@@ -133,4 +133,20 @@
     <string name="watch_on_the_site">Privește pe site</string>
     <string name="zoom_in">Mărește</string>
     <string name="zoom_out">Micșorează</string>
+    <string name="podcasts">Podcasturi</string>
+    <string name="h_min">%1$s h %2$s min</string>
+    <string name="heard">Ascultat</string>
+    <string name="left">Mai sunt %1$s</string>
+    <string name="play">Redă</string>
+    <string name="pause">Pauză</string>
+    <string name="mark_heard">Marchează ca ascultat</string>
+    <string name="mark_not_heard">Marchează ca neascultat</string>
+    <string name="marked_heard">Marcat ascultat</string>
+    <string name="marked_not_heard">Marcat neascultat</string>
+    <string name="marking_an_episode_needs_the_server">Marcarea unui episod are nevoie de server</string>
+    <string name="nothing_is_playing">Nu se redă nimic</string>
+    <string name="back_15_seconds">Înapoi 15 secunde</string>
+    <string name="on_30_seconds">Înainte 30 de secunde</string>
+    <string name="speed">Viteză %1$s</string>
+    <string name="the_episode_did_not_play">Episodul nu a pornit. Încearcă din nou peste puțin timp.</string>
 </resources>

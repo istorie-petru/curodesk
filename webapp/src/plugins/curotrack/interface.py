@@ -83,3 +83,17 @@ def save_reader_settings(conn: sqlite3.Connection, values: dict[str, Any]) -> di
 
     save_settings(conn, {k: str(v) for k, v in values.items() if k in READER_KEYS})
     return reader_settings(conn)
+
+
+# A comic made of chapters from elsewhere (Feeds saves a webcomic's episodes as one local comic, István 2027-01-02).
+
+def comic_chapters(conn: sqlite3.Connection, uid: str) -> list[str]:
+    from .plack_web import comic_chapters as held
+
+    return held(conn, uid)
+
+
+def add_comic_chapters(conn: sqlite3.Connection, uid: str, files: list, title: str) -> dict[str, Any]:
+    from .plack_web import add_comic_chapters as add
+
+    return add(conn, uid, files, title)

@@ -1182,6 +1182,7 @@
  * @property {string} name
  * @property {string} icon
  * @property {Array<string>} keywords
+ * @property {Array<string>} [kinds]
  * @property {Array<string>} sources
  * @property {Array<string>} by_keyword
  * @property {number} new
@@ -3499,6 +3500,43 @@
  * @property {(MusicRulesBody|null)} [rules] makes one that fills itself
  * @property {(Array<string>|null)} [tracks] the paths of its songs, in order
  * @property {(string|null)} [uid] only for a new one: made by the phone, so sending twice makes one
+ */
+/** A podcast's episode (feature feeds.podcasts); `show` is the uid of its podcast. `duration` and `position` are seconds; the place goes back to 0 once heard to the end. `new`: it still calls for attention; `read` and `played` come together by hearing it.
+ * @typedef {object} PodcastEpisode
+ * @property {string} uid
+ * @property {string} show
+ * @property {string} show_title
+ * @property {string} title
+ * @property {string} link
+ * @property {string} published
+ * @property {string} summary
+ * @property {string} audio_type
+ * @property {number} audio_bytes
+ * @property {number} duration
+ * @property {number} position
+ * @property {boolean} played
+ * @property {boolean} new
+ * @property {boolean} read
+ * @property {boolean} starred
+ * @property {string} heard_at
+ * @property {boolean} has_audio
+ */
+/**
+ * @typedef {object} PodcastEpisodeBody
+ * @property {(boolean|null)} [played]
+ * @property {(boolean|null)} [new]
+ * @property {(boolean|null)} [starred]
+ */
+/** `next` is what `before` takes for the page after this one, empty at the end.
+ * @typedef {object} PodcastEpisodes
+ * @property {Array<PodcastEpisode>} items
+ * @property {string} next
+ */
+/**
+ * @typedef {object} PodcastPlaceBody
+ * @property {number} position seconds into the episode
+ * @property {number} [duration] seconds the audio really lasts, when the player knows
+ * @property {boolean} [ended] played to the very end
  */
 /**
  * @typedef {object} ProblemBody

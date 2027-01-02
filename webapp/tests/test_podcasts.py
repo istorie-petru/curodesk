@@ -67,7 +67,7 @@ def test_a_curocast_database_made_without_the_podcast_columns_gets_them(tmp_path
     conn.execute(f"INSERT INTO {curocast_db.DB.series_table} VALUES (1, 'tables', '2026-12-26')")
     conn.commit()
     conn.close()
-    assert plugin_db.migrate(curocast_db.DB, path) == [2, 3, 4, 5, 6, 7, 8]
+    assert plugin_db.migrate(curocast_db.DB, path) == [2, 3, 4, 5, 6, 7, 8, 9, 10]
     conn = sqlite3.connect(path)
     assert {"kind", "track_uid"} <= {r[1] for r in conn.execute("PRAGMA table_info(feed_sources)")}
     assert {"audio_url", "position", "played", "seen"} <= {r[1] for r in conn.execute("PRAGMA table_info(feed_items)")}

@@ -132,4 +132,20 @@
     <string name="watch_on_the_site">Watch on the site</string>
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
+    <string name="podcasts">Podcasts</string>
+    <string name="h_min">%1$s h %2$s min</string>
+    <string name="heard">Heard</string>
+    <string name="left">%1$s left</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="mark_heard">Mark heard</string>
+    <string name="mark_not_heard">Mark not heard</string>
+    <string name="marked_heard">Marked heard</string>
+    <string name="marked_not_heard">Marked not heard</string>
+    <string name="marking_an_episode_needs_the_server">Marking an episode needs the server</string>
+    <string name="nothing_is_playing">Nothing is playing</string>
+    <string name="back_15_seconds">Back 15 seconds</string>
+    <string name="on_30_seconds">On 30 seconds</string>
+    <string name="speed">Speed %1$s</string>
+    <string name="the_episode_did_not_play">The episode did not play. Try again in a moment.</string>
 </resources>

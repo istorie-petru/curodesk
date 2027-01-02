@@ -411,6 +411,9 @@ class CurodavApi internal constructor(private val client: CurodavClient) {
     /** List Notes */
     suspend fun listNotes(space: String? = null, tag: String? = null, note_type: String? = null, updated_since: String? = null, cursor: String? = null, limit: Long? = null): NotePage = read(send("GET", "notes", listOf("space" to space, "tag" to tag, "note_type" to note_type, "updated_since" to updated_since, "cursor" to cursor, "limit" to limit)))
 
+    /** The podcasts' episodes, newest first (feeds.podcasts). `state`: new, all, progress (started, not heard; the last heard first), saved or heard; `show` keeps one podcast. */
+    suspend fun listPodcastEpisodes(show: String? = null, state: String? = null, q: String? = null, before: String? = null, limit: Long? = null): PodcastEpisodes = read(send("GET", "feeds/episodes", listOf("show" to show, "state" to state, "q" to q, "before" to before, "limit" to limit)))
+
     /** Notebook Sources, the works notes cite, by title. */
     suspend fun listSources(q: String? = null, limit: Long? = null): SourcePage = read(send("GET", "sources", listOf("q" to q, "limit" to limit)))
 
@@ -431,6 +434,9 @@ class CurodavApi internal constructor(private val client: CurodavClient) {
 
     /** Mark All Read */
     suspend fun markFeedsRead(body: FeedReadBody): FeedMarked = read(send("POST", "feeds/items/read", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
+
+    /** Heard or not (`played`, the place back to the start), new or not (`new`), saved or not (`starred`). */
+    suspend fun markPodcastEpisode(uid: String, body: PodcastEpisodeBody): PodcastEpisode = read(send("PATCH", "feeds/episodes/${uid.encodeURLPathPart()}", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
 
     /** Adds a browse or search result to the library, with its status and rating. */
     suspend fun mediaAdd(body: MediaNewBody): Uid = read(send("POST", "media/items", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
@@ -969,6 +975,9 @@ class CurodavApi internal constructor(private val client: CurodavClient) {
     /** A phone app says which reminder types it now makes, so phone browsers stop getting them as Web Push. */
     suspend fun phoneCheckin(body: ReminderTypesBody): ReminderSettings = read(send("POST", "reminders/phone", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
 
+    /** The episode's audio, fetched from its host by Curo as the player asks (Range passed on, so seeking works); the host never sees the phone. */
+    suspend fun podcastAudio(uid: String): ByteArray = send("GET", "feeds/episodes/${uid.encodeURLPathPart()}/audio").body()
+
     /** The account's name, bio and pictures, plus its theme key, accent hex and interface language so the phone apps can match the web. */
     suspend fun profile(): Profile = read(send("GET", "profile"))
 
@@ -1019,6 +1028,9 @@ class CurodavApi internal constructor(private val client: CurodavClient) {
 
     /** Set Habit Day */
     suspend fun setHabitDay(uid: String, day: String, body: HabitDayBody): HabitDetail = read(send("PUT", "habits/${uid.encodeURLPathPart()}/days/${day.encodeURLPathPart()}", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
+
+    /** The player reports where it is, every few seconds while playing, on pause and at the end; past three quarters it is heard. */
+    suspend fun setPodcastPlace(uid: String, body: PodcastPlaceBody): PodcastEpisode = read(send("POST", "feeds/episodes/${uid.encodeURLPathPart()}/place", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
 
     /** Takes a folder a paired device offers: as a library kind (music, calibre, pineart...) or, with `volume`, as a volume. */
     suspend fun syncAcceptFolder(body: SyncFolderBody): SyncFolder = read(send("POST", "sync/folders", content = JSON.encodeToString(body), kind = ContentType.Application.Json))
