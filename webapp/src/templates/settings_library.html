@@ -34,7 +34,7 @@
     {{ menu_row('Books', ngettext('%(num)s book on the server', '%(num)s books on the server', calibre_linked) ~ ((' · ' ~ ngettext('%(num)s without an entry', '%(num)s without an entry', calibre_new)) if calibre_new else ''),
                 ([{'label': _('Add ') ~ calibre_new ~ ' books without an entry', 'icon': 'download', 'form_action': '/settings/library/books/import'}] if calibre_new else []), 'Book library actions') }}
     {{ link_row(base ~ '?view=find', 'Online sources', 'Where Library care and Sources find details', icon_name='globe') }}
-    {{ link_row('/settings/connections#connections-sync', 'Sync from your computer', ('Sync engine on · ' ~ (sync.devices | length) ~ ' computer' ~ ('s' if (sync.devices | length) != 1 else '') ~ ', ' ~ (sync.folders | length) ~ ' folder' ~ ('s' if (sync.folders | length) != 1 else '')) if sync.running else ('Off' if sync.installed else 'The sync engine is not installed')) }}
+    {{ link_row('/settings/connections#sync-engine-row', 'Sync engine', ('Sync engine on · ' ~ (sync.devices | length) ~ ' computer' ~ ('s' if (sync.devices | length) != 1 else '') ~ ', ' ~ (sync.folders | length) ~ ' folder' ~ ('s' if (sync.folders | length) != 1 else '')) if sync.running else ('Off' if sync.installed else 'The sync engine is not installed')) }}
 </div>
 
 {% endif %}

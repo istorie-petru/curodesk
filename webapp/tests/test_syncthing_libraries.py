@@ -65,10 +65,11 @@ def client(monkeypatch, tmp_path):
 
 def test_pairing_and_a_receive_only_music_folder_where_curodav_reads_it(client, tmp_path, monkeypatch):
     page = client.get("/settings/libraries/sync").text
-    assert "SERVER" in page and "laptop" in page and "Accept" in page
+    # Computers pair through Secretary (István 2027-01-02): no server device ID to copy, no Accept step in the window.
+    assert "SERVER" not in page and "Accept" not in page and "Secretary" in page and "Get a code" in page
     client.post("/settings/libraries/device", data={"device": "PC", "name": "laptop"})
     page = client.get("/settings/libraries/sync").text
-    assert "Connected" in page and "My Music" in page
+    assert "laptop" in page and "Connected now" in page and "Paired by hand" in page and "My Music" in page
     client.post("/settings/libraries/folder", data={"folder": "pc-music", "device": "PC", "kind": "music"})
     folder = client.fake.folders[0]
     assert folder["versioning"]["type"] == "trashcan" and folder["type"] == "sendreceive" and folder["path"] == str(tmp_path / "plugins" / "curosound" / "files") and folder["devices"] == [{"deviceID": "PC"}]
@@ -136,7 +137,7 @@ def test_a_shared_folder_becomes_a_volume_in_the_explorer_and_is_managed_from_se
 
     monkeypatch.setattr(FakeSyncthing, "__call__", call)
     page = client.get("/settings/libraries/sync").text
-    assert "Documents" in page and "New volume" in page and "from laptop" in page
+    assert "Documents" in page and "New volume" in page and "Offered by laptop" in page
     assert 'value="Documents"' in client.get("/settings/libraries/volume", params={"folder": "pc-docs", "device": "PC"}).text
     client.post("/settings/libraries/volume", data={"folder": "pc-docs", "device": "PC", "name": "Laptop documents"})
     folder = fake.folders[0]

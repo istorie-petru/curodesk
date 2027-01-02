@@ -497,19 +497,6 @@ html[data-explorer-size="l"] .explorer-tile-art{height:168px;}
 .page-header-region .page-header-narrow .page-header-narrow-back:hover{background:var(--hdr-glass-hover);}
 .page-header-narrow.has-banner .page-header-narrow-back{color:#fff;}
 /* Sync window (templates/settings_library_sync_modal.html): three numbered steps, each a compact block. */
-.sync-steps{list-style:none; margin:var(--space-3) 0 0; padding:0; display:grid; gap:var(--space-2);}
-.sync-step{display:grid; grid-template-columns:26px minmax(0, 1fr); gap:var(--space-3); padding:var(--space-3); border:1px solid var(--separator); border-radius:var(--radius-md); background:var(--bg-elevated);}
-.sync-step-n{width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:var(--text-sm); font-weight:var(--font-weight-regular); background:var(--bg-secondary); color:var(--fg-secondary);}
-.sync-step.is-done .sync-step-n{background:var(--accent-subtle); color:var(--accent);}
-.sync-step-body{display:grid; gap:6px; min-width:0;}
-.sync-step-title{font-weight:var(--font-weight-regular); line-height:26px;}
-.sync-step-row{display:flex; align-items:center; gap:var(--space-2); min-width:0; margin:0;}
-.sync-step-name{font-size:var(--text-sm); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.sync-step-meta{font-size:var(--text-sm); color:var(--fg-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.sync-step-wait{font-size:var(--text-sm); color:var(--fg-tertiary);}
-.sync-device-id{font-size:12px; padding:4px 8px; border-radius:var(--radius-sm); background:var(--bg-secondary); min-width:0; overflow-wrap:anywhere;}
-.sync-dot{width:8px; height:8px; border-radius:50%; flex:none; background:var(--fg-tertiary);}
-.sync-dot.is-on{background:var(--tag-green-fg, #2e9d5b);}
 
 /* Settings pages (base.html adds .settings-page under /settings): one centred column of rounded cards, a quiet
    section title above each card and an icon badge before a row's label (_settings_rows.html, icon_name). */
@@ -546,8 +533,6 @@ button.settings-link-row{width:100%; background:none; border:0; border-radius:0;
   .settings-link-row > .icon:last-child{margin-left:0;}
 }
 .settings-field-row .settings-field-hint{overflow-wrap:anywhere; white-space:normal;}   /* a long hint wraps, never spills past its row (CQ-9) */
-#connections-sync > .card{margin-bottom:0;}
-#connections-sync .sync-steps{margin:var(--space-2) 0 var(--space-3);}
 /* The pairing window (settings_pair_modal.html): the QR code, then Open and Copy. */
 .pair-qr svg{width:14rem; margin:var(--space-2) auto; border-radius:var(--radius-sm);}
 .pair-actions{display:flex; gap:var(--space-2); justify-content:center; flex-wrap:wrap;}
@@ -1752,3 +1737,8 @@ a.sidebar-allday-head:hover{color:var(--fg-primary);}
   .uni-slots-table > :is(.cd-table-head, .cd-table-row), .uni-course .uni-slots-table.cd-table > :is(.cd-table-head, .cd-table-row){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 6.5rem 2rem; min-width:0;}
   .uni-slots-table > :is(.cd-table-head, .cd-table-row) > :is(:nth-child(4), :nth-child(5)){display:none;}
 }
+/* Settings > Tools: the filter and the sort above the connections (static/settings_list_tools.js). */
+.settings-list-tools{display:flex; align-items:center; gap:var(--space-2); margin:var(--space-4) 0 var(--space-2);}
+.settings-list-tools cd-search-field, .settings-list-tools .search-field{flex:1 1 auto; min-width:0;}
+.settings-list-tools [data-list-sort]{flex:none;}
+[data-list-none]{padding:var(--space-3) var(--space-4); margin:0;}

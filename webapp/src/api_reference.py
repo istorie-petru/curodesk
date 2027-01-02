@@ -1,5 +1,6 @@
-"""The API's contract as pages a person can read (Settings, Connections, REST API): the calls by area, each with what it takes and what
-it answers. Drawn from the same document the clients are written from, so it cannot fall behind. canon: 23. Spheres and the ecosystem
+"""The API's contract as a page a person can read: the calls by area, each with what it takes and what it answers. Drawn from the same
+document the clients are written from, so it cannot fall behind. It is published on the wiki as API-Reference (scripts/api_wiki.py),
+not shown in the app (István 2027-01-02). canon: 23. Spheres and the ecosystem
 """
 
 from __future__ import annotations
@@ -73,3 +74,30 @@ def areas() -> dict[str, dict[str, Any]]:
                 found.setdefault(_area(short), []).append(_call(short, method, ways[method]))
     named = {key: {"key": key.replace("/", "-"), "name": NAMES.get(key, key.replace("-", " ").capitalize()), "calls": calls} for key, calls in found.items()}
     return {a["key"]: a for a in sorted(named.values(), key=lambda a: a["name"].lower())}
+
+
+def markdown() -> str:
+    """The whole reference as one wiki page: the areas in order, each call with its parameters, what it sends and what it answers."""
+    out = ["# API reference", "",
+           "Every call of the REST API under `/api/v1`, drawn from the same OpenAPI document the clients are written from "
+           "(`python scripts/api_wiki.py` writes this page). How to sign in and the access areas are on [API and AI connector](API). "
+           "A signed-in browser downloads the OpenAPI document from Settings, Tools, REST API.", ""]
+    found = areas()
+    out += ["## Areas", ""] + [f"- [{a['name']}](#{_anchor(a['name'])}) ({len(a['calls'])})" for a in found.values()] + [""]
+    for a in found.values():
+        out += [f"## {a['name']}", ""]
+        for c in a["calls"]:
+            out += [f"### `{c['method']} {c['path']}`", ""]
+            if c["about"]:
+                out += [c["about"], ""]
+            if c["params"]:
+                out += ["Parameters:", "", "```"] + [f"{p['name']}{'' if p['needed'] else '?'}: {p['kind']}, {p['where']}" for p in c["params"]] + ["```", ""]
+            if c["sends"]:
+                out += ["Sends:", "", "```", c["sends"], "```", ""]
+            out += ["Answer:", "", "```", c["answer"], "```", ""]
+    return "\n".join(out)
+
+
+def _anchor(name: str) -> str:
+    """GitHub's heading anchor: lower case, spaces to dashes, other marks dropped."""
+    return "".join(ch for ch in name.lower().replace(" ", "-") if ch.isalnum() or ch in "-_")

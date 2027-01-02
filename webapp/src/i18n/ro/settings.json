@@ -684,5 +684,43 @@
   "%(num)s de cărți pe server"
  ],
  "Teaching - Settings": "Catedră - Setări",
- "These copies hold the databases only. Your files (notes, books, music, films and pictures) have no backup until the differences-only backups run.": "Aceste copii cuprind doar bazele de date. Fișierele tale (notițe, cărți, muzică, filme și poze) nu au copie de siguranță până nu pornesc copiile doar cu diferențele."
+ "These copies hold the databases only. Your files (notes, books, music, films and pictures) have no backup until the differences-only backups run.": "Aceste copii cuprind doar bazele de date. Fișierele tale (notițe, cărți, muzică, filme și poze) nu au copie de siguranță până nu pornesc copiile doar cu diferențele.",
+ "Add the MCP address to an assistant, or make a token for a script": "Adaugă adresa MCP într-un asistent sau fă un token pentru un script",
+ "Choose Music, Books, Notes or others in Secretary on the computer": "Alege Muzică, Cărți, Notițe sau altele în Secretary, pe calculator",
+ "Computers and folders": "Calculatoare și dosare",
+ "Computers sync through Secretary, Curodesk's desktop app. Connect it once with a code; it then picks what to sync, and keeps it the same here.": "Calculatoarele se sincronizează prin Secretary, aplicația de desktop a Curodesk. Conectează-l o dată cu un cod; apoi alege singur ce sincronizează și păstrează totul la fel aici.",
+ "Connected now": "Conectat acum",
+ "Curodesk apps": "Aplicațiile Curodesk",
+ "Every call, on the wiki": "Fiecare apel, pe wiki",
+ "Filter connections": "Filtrează conexiunile",
+ "Get a code": "Primește un cod",
+ "Last used": "Folosit ultima dată",
+ "MCP and API": "MCP și API",
+ "Newest": "Cele mai noi",
+ "No app yet": "Nicio aplicație încă",
+ "No device": "Niciun dispozitiv",
+ "No folder yet": "Niciun dosar încă",
+ "Not connected now": "Neconectat acum",
+ "Nothing connected yet": "Nimic conectat încă",
+ "Nothing matches the filter": "Nimic nu se potrivește cu filtrul",
+ "Offered by %(a)s": "Oferit de %(a)s",
+ "Open Secretary on the computer, at home, and type the code it asks for": "Deschide Secretary pe calculator, acasă, și scrie codul pe care ți-l cere",
+ "Open in Explorer": "Deschide în Explorator",
+ "Paired by hand, not through Secretary": "Asociat de mână, nu prin Secretary",
+ "Phone apps connect under Connections, computers through Secretary": "Aplicațiile de telefon se conectează din Conexiuni, calculatoarele prin Secretary",
+ "Remove access for %(a)s? It stops working at once.": "Elimini accesul pentru %(a)s? Nu mai funcționează de îndată.",
+ "Tools - Settings": "Unelte - Setări",
+ "Tools": "Unelte",
+ "Computer": "Calculator",
+ "Token": "Token",
+ "%(num)s computer": [
+  "%(num)s calculator",
+  "%(num)s calculatoare",
+  "%(num)s de calculatoare"
+ ],
+ "%(num)s folder syncing": [
+  "%(num)s dosar se sincronizează",
+  "%(num)s dosare se sincronizează",
+  "%(num)s de dosare se sincronizează"
+ ]
 }

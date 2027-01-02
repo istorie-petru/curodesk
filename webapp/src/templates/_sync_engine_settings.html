@@ -1,0 +1,18 @@
+{# Connections > Sync engine settings: how the engine reaches out and how hard it works; each choice saves at once. Expects `sync_prefs`. #}
+{% from "_settings_rows.html" import select_row %}
+{% from "_section_row.html" import section_row %}
+{% set P = sync_prefs %}
+{% set _speeds = [{'uid': '0', 'name': _('No limit')}, {'uid': '1024', 'name': '1 MB/s'}, {'uid': '5120', 'name': '5 MB/s'}, {'uid': '20480', 'name': '20 MB/s'}] %}
+{% call section_row('', id='sync-engine-settings', collapsed=true) %}{{ _("Sync engine settings") }}{% endcall %}
+<div class="card" id="sync-engine-prefs">
+    {{ select_row('/settings/libraries/sync-engine', 'sync-reach-form', 'value', 'Who can reach the server', 'Home only keeps the engine off the internet',
+                  [{'uid': 'anywhere', 'name': _('Anywhere, with relays')}, {'uid': 'direct', 'name': _('Anywhere, direct only')}, {'uid': 'home', 'name': _('Home network only')}], P.reach, extra={'key': 'reach'}, badge='globe') }}
+    {{ select_row('/settings/libraries/sync-engine', 'sync-watch-form', 'value', 'Notice changes', 'Every hour wakes the server less',
+                  [{'uid': 'now', 'name': _('At once')}, {'uid': 'hourly', 'name': _('Every hour')}], P.watch, extra={'key': 'watch'}, badge='eye') }}
+    {{ select_row('/settings/libraries/sync-engine', 'sync-upload-form', 'value', 'Upload speed', 'From the server to your computers', _speeds, P.upload, extra={'key': 'upload'}, badge='upload') }}
+    {{ select_row('/settings/libraries/sync-engine', 'sync-download-form', 'value', 'Download speed', 'From your computers to the server', _speeds, P.download, extra={'key': 'download'}, badge='download') }}
+    {{ select_row('/settings/libraries/sync-engine', 'sync-compress-form', 'value', 'Compression', 'Always saves data on slow links, at some CPU',
+                  [{'uid': 'metadata', 'name': _('File lists only')}, {'uid': 'always', 'name': _('Everything')}, {'uid': 'never', 'name': _('Never')}], P.compress, extra={'key': 'compress'}, badge='archive') }}
+    {{ select_row('/settings/libraries/sync-engine', 'sync-gentle-form', 'value', 'Gentle on the server', 'Runs at low priority, so Curodesk stays quick while files are checked',
+                  [{'uid': '1', 'name': _('Yes')}, {'uid': '0', 'name': _('No')}], P.gentle, extra={'key': 'gentle'}, badge='feather') }}
+</div>

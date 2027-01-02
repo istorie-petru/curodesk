@@ -1,0 +1,64 @@
+{% from "_section_row.html" import section_row %}
+{% from "_settings_rows.html" import item_row, link_row, row_badge %}
+{% from "_action_menu.html" import action_menu %}
+{% from "_inputs.html" import search_input %}
+{% extends "base.html" %}
+{% block title %}{{ _("Tools - Settings") }}{% endblock %}
+{% block content %}
+{% from "_page_header_narrow.html" import page_header_narrow with context %}
+{{ page_header_narrow("Tools", "bot") }}
+{% include "_flash.html" %}
+{# Settings > Tools (István 2027-01-02, was "AI and other tools" under Connections): the two addresses, New token then Activity, and
+   every connection that uses them, in two groups that fold (Curodesk's own apps; MCP and other API use), with one filter and one
+   sort for both (static/settings_list_tools.js). The call by call reference is on the wiki, not here. #}
+<div class="card settings-card" id="tools-addresses">
+    {% call item_row('MCP address', base ~ '/mcp', 'bot') %}
+    <button type="button" class="icon-btn" data-copy="{{ base }}/mcp" title="{{ _("Copy") }}" aria-label="{{ _("Copy the MCP address") }}">{{ icon('clipboard', 'icon-sm') }}</button>
+    {% endcall %}
+    {% call item_row('REST API', base ~ '/api/v1', 'cable') %}
+    <a class="icon-btn" href="/settings/tools/openapi.json" download="curo-openapi.json" title="{{ _("Download the OpenAPI document") }}" aria-label="{{ _("Download the OpenAPI document") }}">{{ icon('download', 'icon-sm') }}</a>
+    <button type="button" class="icon-btn" data-copy="{{ base }}/api/v1" title="{{ _("Copy") }}" aria-label="{{ _("Copy the REST API address") }}">{{ icon('clipboard', 'icon-sm') }}</button>
+    {% endcall %}
+    <a class="settings-field-row settings-link-row" href="{{ wiki_reference }}" target="_blank" rel="noopener" id="tools-reference">
+        {{ row_badge('book-open') }}
+        <span class="settings-field-label">{{ _("API reference") }}<span class="settings-field-hint">{{ _("Every call, on the wiki") }}</span></span>
+        <span class="spacer"></span>
+        {{ icon('external-link', 'icon-sm') }}
+    </a>
+    {{ link_row('/settings/api-access/new', 'New token', 'For a script or a tool without sign-in', modal=true, icon_name='plus') }}
+    {{ link_row('/settings/tools/activity', 'Activity', 'What tools changed, with undo', icon_name='activity') }}
+</div>
+
+{% macro tool_row(t) %}
+<div class="settings-field-row tool-row" data-name="{{ t.label|lower }} {{ t.kind_name|lower }}" data-label="{{ t.label|lower }}" data-used="{{ t.last_used_at or '' }}" data-made="{{ t.created_at or '' }}">
+    {{ row_badge(t.icon) }}
+    <span class="settings-field-label">{{ t.label }}<span class="settings-field-hint">{{ t.kind_name|tr }} · {{ t.access|tr }} · {{ t.used|tr }}</span></span>
+    <span class="spacer"></span>
+    {{ action_menu([
+        {'label': _('Change access'), 'icon': 'edit', 'href': '/settings/api-access/tokens/' ~ t.uid ~ '/edit', 'modal': true},
+        {'label': _('Remove'), 'icon': 'trash', 'danger': true, 'form_action': '/settings/api-access/tokens/' ~ t.uid ~ '/revoke', 'confirm': _("Remove access for %(a)s? It stops working at once.", a=t.label)}],
+        _('Actions for %(what)s', what=t.label)) }}
+</div>
+{% endmacro %}
+
+{% if own or others %}
+<div class="settings-list-tools" data-list-tools="#tools-own, #tools-others">
+    {{ search_input({'label': _('Filter connections'), 'placeholder': _('Filter connections'), 'data-list-filter': true}) }}
+    <button type="button" class="btn ghost btn-sm" data-list-sort="used" aria-haspopup="true">{{ icon('arrow-up-down', 'icon-sm') }} <span data-list-sort-label>{{ _("Last used") }}</span></button>
+</div>
+{% endif %}
+{% call section_row(own|length|string) %}{{ _("Curodesk apps") }}{% endcall %}
+<div class="card settings-card" id="tools-own">
+    {% for t in own %}{{ tool_row(t) }}{% else %}
+    {% call item_row(_("No app yet"), _("Phone apps connect under Connections, computers through Secretary"), 'smartphone') %}{% endcall %}
+    {% endfor %}
+    <p class="settings-hint" data-list-none hidden>{{ _("Nothing matches the filter") }}</p>
+</div>
+{% call section_row(others|length|string) %}{{ _("MCP and API") }}{% endcall %}
+<div class="card settings-card" id="tools-others">
+    {% for t in others %}{{ tool_row(t) }}{% else %}
+    {% call item_row(_("Nothing connected yet"), _("Add the MCP address to an assistant, or make a token for a script"), 'plug') %}{% endcall %}
+    {% endfor %}
+    <p class="settings-hint" data-list-none hidden>{{ _("Nothing matches the filter") }}</p>
+</div>
+{% endblock %}

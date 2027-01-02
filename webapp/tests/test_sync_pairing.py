@@ -269,8 +269,9 @@ def test_one_code_also_connects_the_api_and_either_side_ends_both(app_client, fa
     answer = _pair(app_client, public).json()
     _login(app_client)
     origin = {"Origin": "http://testserver"}
-    page = app_client.get("/settings/connections").text
-    assert "Curodav on Laptop" not in page, "listed under Computers, not as a tool"
+    page = app_client.get("/settings/tools").text
+    own = page.split('id="tools-others"')[0]
+    assert 'data-label="laptop"' in own and "Curodesk on Laptop" not in page, "listed under Curodesk apps by its computer's name, not as a tool"
     with _conn(app_client) as conn:
         uid = sync_computers.computers(conn)[answer["computer_id"]]["token_uid"]
     assert app_client.post(f"/settings/api-access/tokens/{uid}/revoke", headers=origin).status_code == 303
