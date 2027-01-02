@@ -2,7 +2,7 @@
 saved as one comic in Tracker.
 
 A feed sends only its newest episodes, and a Webtoons feed sends of each only the first two pictures (its preview). When a feed's
-Details turn on "Every episode, whole" (`feed_sources.archive`, this reverses the "no reading of the comic sites" pick of
+Details turn on "Every episode, kept in Tracker" (`feed_sources.archive`, this reverses the "no reading of the comic sites" pick of
 2026-12-31 for the feeds where it is turned on):
 
 - `fetch_archive` brings every earlier episode: from Webtoons' own episode list (oldest first, page by page), from any other feed
@@ -15,6 +15,10 @@ Details turn on "Every episode, whole" (`feed_sources.archive`, this reverses th
 - `to_tracker` writes each chapter as a comic file and joins them into the one .cbz of a Manga entry in Tracker (1 entry = 1
   file), the entry the feed is listed under, in the background with its progress in the bell. Saving again adds only the new
   chapters.
+
+A whole webcomic's home is Tracker (István 2027-01-02, "Tracker is its home"): when the archive has come, `fetch_archive` lists the
+feed in Tracker and makes the comic file; each refresh that brings new episodes grows it (`keep_up`). The archived episodes
+(`feed_items.archived`) stay out of the Feeds lists and out of Mark all read; Tracker's entry opens the first unread one, oldest first.
 """
 
 from __future__ import annotations
@@ -214,8 +218,8 @@ def _webtoon_archive(conn: sqlite3.Connection, source: dict[str, Any], get, step
 
 def _insert(conn: sqlite3.Connection, source_uid: str, link: str, title: str, published: str, pictures: list[str]) -> bool:
     now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
-    done = conn.execute("INSERT OR IGNORE INTO feed_items (uid, source_uid, guid, title, link, published, is_read, seen, fetched_at, images) "
-                        "VALUES (?, ?, ?, ?, ?, ?, 0, 1, ?, ?)", (str(uuid.uuid4()), source_uid, link, title, link, published or now, now, json.dumps(pictures)))
+    done = conn.execute("INSERT OR IGNORE INTO feed_items (uid, source_uid, guid, title, link, published, is_read, seen, archived, fetched_at, images) "
+                        "VALUES (?, ?, ?, ?, ?, ?, 0, 1, 1, ?, ?)", (str(uuid.uuid4()), source_uid, link, title, link, published or now, now, json.dumps(pictures)))
     return bool(done.rowcount)
 
 
@@ -281,7 +285,7 @@ def _older_pages(conn: sqlite3.Connection, source: dict[str, Any], get, step) ->
         if not new:
             break
         fresh = [r[0] for r in conn.execute("SELECT uid FROM feed_items WHERE source_uid = ?", (source["uid"],)) if r[0] not in before]
-        conn.executemany("UPDATE feed_items SET seen = 1 WHERE uid = ?", [(u,) for u in fresh])  # older episodes come quiet
+        conn.executemany("UPDATE feed_items SET seen = 1, archived = 1 WHERE uid = ?", [(u,) for u in fresh])  # older episodes come quiet
         conn.commit()
         added += new
         if added >= MOST_EPISODES:
@@ -320,10 +324,11 @@ def fetch_archive(conn: sqlite3.Connection, source_uid: str, get=None, wait: boo
                     notifications.check(ref)
                     notifications.report(c, ref, title, done=page, note=f"page {page + 1}", url="/curocast#/feed/" + source_uid)
                 added = (_webtoon_archive if webtoon_of(source["url"]) or webtoon_of(source["site_url"]) else _older_pages)(c, source, get or feeds.http_get, step)
-            note = f"{added} earlier episodes" if added else "Nothing earlier was found"
+            note = f"{added} earlier episodes, in Tracker" if added else "Nothing earlier was found"
             c.execute("UPDATE feed_sources SET archive_note = ? WHERE uid = ?", (f"{note} · {datetime.now().strftime('%Y-%m-%d')}", source_uid))
             c.commit()
             notifications.report(c, ref, title, "done", message=note)
+            whole.append(True)
         except notifications.Stopped:
             notifications.report(c, ref, title, "stopped")
         except (feeds.FeedsError, httpx.HTTPError) as exc:
@@ -336,6 +341,12 @@ def fetch_archive(conn: sqlite3.Connection, source_uid: str, get=None, wait: boo
         finally:
             with _lock:
                 _busy.discard(("archive", source_uid))
+        if whole:  # a whole webcomic lives in Tracker (István 2027-01-02): listed there, its comic file made
+            try:
+                to_tracker(c, source_uid, wait=True)  # `get` reads feeds; the comic's pictures come by comics.fetch
+            except (ValueError, KeyError, LookupError, feeds.FeedsError, sqlite3.Error):
+                logger.exception("%s could not be listed in Tracker", source_uid)
+    whole: list[bool] = []
     if wait:
         run(conn)
     else:
@@ -352,6 +363,14 @@ def _own_connection(db_path: Path, run) -> None:
 
 # ---- one comic in Tracker ----
 
+def keep_up(conn: sqlite3.Connection, source_uid: str, added: int) -> bool:
+    """After a refresh brought `added` new episodes: a feed kept whole has its comic in Tracker grow by them (in the background)."""
+    row = conn.execute("SELECT archive, track_uid FROM feed_sources WHERE uid = ?", (source_uid,)).fetchone()
+    if not added or row is None or not row["archive"] or not row["track_uid"]:
+        return False
+    return to_tracker(conn, source_uid)
+
+
 def _comic_info(number: str, volume: str, title: str, series: str) -> str:
     esc = html.escape
     return ("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ComicInfo>" + f"<Series>{esc(series)}</Series><Number>{esc(number)}</Number>"
@@ -366,7 +385,7 @@ def _chapter_file(conn: sqlite3.Connection, folder: Path, chapter: dict[str, Any
     count = 0
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
         for uid in chapter["episodes"]:
-            whole_pages(conn, uid, get)
+            whole_pages(conn, uid)  # `get` here fetches pictures (comics.fetch), not pages
             row = comics._row(conn, uid)
             kept = comics._folder(conn) / uid
             for n, url in enumerate(feeds.pictures_of(row)):

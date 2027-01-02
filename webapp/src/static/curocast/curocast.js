@@ -785,7 +785,7 @@
     try {
       if (!f.archive) await call("PATCH", "/curocast/data/feeds/" + encodeURIComponent(f.uid), { archive: true });  // turning it on starts it
       else await call("POST", "/curocast/data/feeds/" + encodeURIComponent(f.uid) + "/archive");
-      cd.toast(t("Bringing every earlier episode. The bell shows how far it is."), { level: "quiet" });
+      cd.toast(t("Bringing every earlier episode into Tracker. The bell shows how far it is."), { level: "quiet" });
       await loadSide();
     } catch (e) { fail(e); }
   }
@@ -845,7 +845,7 @@
       : f.shape === "episodes" ? [{ label: t("List in Tracker…"), icon: "list-plus", onSelect: () => trackWindow(f) }] : []),
     ...(f.shape === "episodes" || f.archive ? [
       { label: t("Bring every earlier episode"), icon: "library", onSelect: () => bringArchive(f) },
-      { label: t("Save in Tracker as a comic"), icon: "book-down", onSelect: () => saveComic(f) }] : []),
+      { label: f.archive && f.track_uid ? t("Update the comic in Tracker") : t("Save in Tracker as a comic"), icon: "book-down", onSelect: () => saveComic(f) }] : []),
     pinItem(f),
     { label: t("Stop following"), icon: "trash", danger: true, onSelect: () => unfollow(f) }];
   // Pinned to the sidebar: only the favourites stay there (István 2026-12-31).
@@ -1056,7 +1056,7 @@
     const links = f.kind === "podcast" ? null : pick(t("Links"), [true, false], f.links !== false, (v) => (v ? t("Keep") : t("As plain words")));
     // A webcomic's whole run (plugins/curocast/episodes.py): every episode from the first, each whole, and its chapters.
     const comicLike = f.kind !== "podcast" && (f.shape === "episodes" || f.shape === "pictures" || f.archive);
-    const archive = comicLike ? pick(t("Episodes"), [false, true], !!f.archive, (v) => (v ? t("Every episode, whole") : t("What the feed sends"))) : null;
+    const archive = comicLike ? pick(t("Episodes"), [false, true], !!f.archive, (v) => (v ? t("Every episode, kept in Tracker") : t("What the feed sends"))) : null;
     const rules = [{ value: "", label: t("Each episode alone") }, { value: "auto", label: t("By the titles") }];
     if (f.chapters && f.chapters !== "auto") rules.push({ value: f.chapters, label: f.chapters });
     const chapters = comicLike ? cd("choice", { mode: "single", label: t("Chapters"), "allow-new": true, search: "always",
@@ -1083,7 +1083,7 @@
         await call("PATCH", "/curocast/data/feeds/" + encodeURIComponent(f.uid), { title: name.value.trim(), keyword: String(keyword.value || "").trim(), importance: importance.picked(), keep_limit: keep.picked(), every_pick: every.picked(), ...(f.kind === "podcast" ? {} : { shape_pick: shownAs.picked(), tidy: text.picked(), links: links.picked() }),
           ...(comicLike ? { archive: archive.picked(), chapters: String(chapters.value || "").trim() } : {}) });
         texts.clear();  // what the reader keeps may have changed: the open texts are asked again
-        if (comicLike && archive.picked() && !f.archive) cd.toast(t("Bringing every earlier episode. The bell shows how far it is."), { level: "quiet" });
+        if (comicLike && archive.picked() && !f.archive) cd.toast(t("Bringing every earlier episode into Tracker. The bell shows how far it is."), { level: "quiet" });
         if (inCollections) await fileSource(f.uid, inCollections.value());
         await loadSide();
         render();

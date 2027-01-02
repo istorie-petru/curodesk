@@ -367,6 +367,10 @@ def refresh_source(conn: sqlite3.Connection, uid: str, get: Getter | None = None
         from . import podcasts
 
         podcasts.followed(conn, uid, get)
+    if added and row["archive"]:
+        from . import episodes
+
+        episodes.keep_up(conn, uid, added)
     return added
 
 
@@ -472,7 +476,7 @@ def list_items(conn: sqlite3.Connection, *, source: str = "", state: str = "all"
                kind: str = "articles") -> dict[str, Any]:
     """Newest first; `before` is the `published|uid` of the last item of the previous page; `keyword` keeps the feeds filed under it.
     Only articles unless `kind` says otherwise: a podcast's episodes are listed by podcasts.episodes."""
-    where, args = ["s.deleted_at = ''"], []
+    where, args = ["s.deleted_at = ''", "i.archived = 0"], []  # an archived episode's home is Tracker (episodes.py)
     if kind:
         where.append("s.kind = ?"); args.append(kind)
     if source:
@@ -549,7 +553,7 @@ def mark_item(conn: sqlite3.Connection, uid: str, fields: dict[str, Any]) -> dic
 def mark_all_read(conn: sqlite3.Connection, source: str = "", before: str = "", kind: str = "articles") -> dict[str, int]:
     """Marks every unread article read, optionally of one source and published up to `before`. Without a source only the feeds of
     `kind` count (articles: a podcast's new episodes stay new)."""
-    where, args = ["is_read = 0"], []
+    where, args = ["is_read = 0", "archived = 0"], []  # the archive is not in the list, so it is not marked with it (episodes.py)
     if source:
         where.append("source_uid = ?"); args.append(source)
     elif kind:

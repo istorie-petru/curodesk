@@ -122,7 +122,7 @@ def change(uid: str, body: dict[str, Any] = Body(...), conn=Depends(get_db)) -> 
     was = _run(feeds.get_source, conn, uid)
     now = _run(feeds.change_source, conn, uid, {k: v for k, v in body.items() if k in ("title", "keyword", "importance", "keep_limit", "pinned", "shape_pick",
                                                                                       "every_pick", "tidy", "links", "archive", "chapters")})
-    if now["archive"] and not was["archive"]:  # "Every episode, whole" just turned on: the earlier episodes come in the background
+    if now["archive"] and not was["archive"]:  # "Every episode, kept in Tracker" just turned on: the earlier episodes come in the background
         webcomic.fetch_archive(conn, uid)
     return now
 

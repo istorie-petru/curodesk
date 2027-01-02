@@ -194,3 +194,45 @@ def _waiting(run):
     def wrapped(conn, uid, get=None, wait=False):
         return run(conn, uid, get, wait=True)
     return wrapped
+
+
+def test_a_webtoon_kept_whole_lives_in_tracker_and_feeds_shows_only_new_episodes(client, monkeypatch, tmp_path):  # noqa: F811
+    """István 2027-01-02 picked "Tracker is its home": Every episode lists the comic in Tracker, its file grows with each new episode,
+    reading starts at the first episode, and Feeds lists only what is new."""
+    monkeypatch.setattr(episodes, "PAUSE", 0)
+    feed_url = "https://www.webtoons.com/en/challenge/night/rss?title_no=77"
+
+    def rss(last):
+        return ("""<?xml version="1.0"?><rss version="2.0"><channel><title>Night</title><link>https://www.webtoons.com/en/canvas/night/list?title_no=77</link>"""
+                + "".join(f"<item><title>Episode {n}</title><link>https://www.webtoons.com/en/canvas/night/ep-{n}/viewer?title_no=77&amp;episode_no={n}</link>"
+                          f"<guid>https://www.webtoons.com/en/canvas/night/ep-{n}/viewer?title_no=77&amp;episode_no={n}</guid>"
+                          f"<pubDate>Sat, {n:02d} Jan 2022 10:00:00 +0000</pubDate></item>" for n in range(last - 1, last + 1)) + "</channel></rss>").encode()
+
+    def viewer(n):
+        return ('<div id="_imageList">' + "".join(f'<img class="_images" data-url="https://webtoon-phinf.pstatic.net/{n}/p{k}.jpg" width="800">'
+                                                  for k in range(3)) + "</div>").encode()
+    api = "https://m.webtoons.com/api/v1/canvas/77/episodes?pageSize=30"
+    pages = {f"https://www.webtoons.com/en/canvas/night/ep-{n}/viewer?title_no=77&episode_no={n}": viewer(n) for n in range(1, 6)}
+    routes = {feed_url: rss(3), api: _api_page(1, 3, ""), **pages}
+    get = fake(routes)
+    monkeypatch.setattr(feeds, "http_get", get)
+    monkeypatch.setattr(comics, "fetch", lambda url, referer: (200, PNG, "image/png"))
+    monkeypatch.setattr(episodes, "fetch_archive", _waiting(episodes.fetch_archive))
+    monkeypatch.setattr(episodes, "to_tracker", _waiting(episodes.to_tracker))
+    uid = client.post("/curocast/data/add", json={"url": feed_url}, headers=ORIGIN).json()["feed"]["uid"]
+    assert client.patch(f"/curocast/data/feeds/{uid}", json={"archive": True}, headers=ORIGIN).json()["archive"]
+    with db.connect(tmp_path / "c.sqlite") as conn:
+        from src.plugins.curotrack import interface
+
+        source = feeds.get_source(conn, uid)
+        assert source["track_uid"], "turning Every episode on lists the comic in Tracker"
+        assert "in Tracker" in source["archive_note"]
+        assert interface.comic_chapters(conn, source["track_uid"]) == ["1", "2", "3"], "one chapter per episode when no rule gathers them"
+        listed = [i["title"] for i in feeds.list_items(conn, source=uid)["items"]]
+        assert listed == ["Episode 3", "Episode 2"], "Feeds lists what the feed sends, not the archive"
+        assert comics.tracked(conn, source["track_uid"])["next"]["title"] == "Episode 1", "reading starts at the first episode"
+
+        routes[feed_url] = rss(5)
+        assert feeds.refresh_source(conn, uid) == 2
+        assert interface.comic_chapters(conn, source["track_uid"]) == ["1", "2", "3", "4", "5"], "a new episode joins the comic in Tracker"
+        assert [i["title"] for i in feeds.list_items(conn, source=uid)["items"]][:2] == ["Episode 5", "Episode 4"]

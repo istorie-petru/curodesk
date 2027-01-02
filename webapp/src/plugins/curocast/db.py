@@ -96,6 +96,9 @@ _PODCAST_COLUMNS["feed_sources"] += (
     # ("" none, "auto", or a pattern of the reader's own).
     ("tidy", "TEXT NOT NULL DEFAULT ''"), ("links", "INTEGER NOT NULL DEFAULT 1"),
     ("archive", "INTEGER NOT NULL DEFAULT 0"), ("archive_note", "TEXT NOT NULL DEFAULT ''"), ("chapters", "TEXT NOT NULL DEFAULT ''"))
+# Migration 10 too: an episode the archive brought (episodes.py). Its home is the comic in Tracker, so the Feeds lists leave it out
+# (István 2027-01-02 picked "Tracker is its home": Feeds shows what is new).
+_PODCAST_COLUMNS["feed_items"] += (("archived", "INTEGER NOT NULL DEFAULT 0"),)
 
 
 def podcast_columns(conn: sqlite3.Connection) -> None:
