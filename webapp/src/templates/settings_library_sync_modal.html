@@ -1,10 +1,90 @@
 {% extends "base.html" %}
 {% from "_modal.html" import modal %}
-{% from "_settings_rows.html" import switch_row %}
+{% from "_settings_rows.html" import item_row, window_group %}
+{% from "_action_menu.html" import action_menu %}
 {% from "_empty_state.html" import empty_state %}
-{% block title %}{{ _("Sync from your computer") }}{% endblock %}
+{% block title %}{{ _("Computers and folders") }}{% endblock %}
 {% block content %}
-{% call modal(kind="view", title="Sync from your computer", size="small") %}
-{% include "_sync_steps.html" %}
+{# Connections > Sync engine ⋯ > Computers and folders (István 2027-01-02): computers sync through Curodesk's desktop app, Secretary,
+   which pairs with a code (sync_computers.py) and picks its folders itself, so the old "add this server's device ID, accept, share"
+   steps are gone. The window shows what syncs with what: the computers, the library folders, the volumes. Expects library_context. #}
+{% call modal(kind="view", title="Computers and folders", done_url='/settings/connections') %}
+{% if not sync.installed %}
+{{ empty_state('The sync engine is not installed on the server', 'refresh-cw') }}
+{% else %}
+<p class="modal-sentence">{{ _("Computers sync through Secretary, Curodesk's desktop app. Connect it once with a code; it then picks what to sync, and keeps it the same here.") }}</p>
+{% call window_group('Computers') %}
+    {% set _known = sync_computers | map(attribute='syncthing_id') | list %}
+    {% for c in sync_computers %}
+    {% set d = sync.devices | selectattr('id', 'equalto', c.syncthing_id) | first %}
+    {% call item_row(c.name, (_("Connected now") if d and d.connected else _("Not connected now")) ~ ' · ' ~ (_("Last synced %(a)s", a=(c.last_day|short_day)) if c.last_seen else _("Not synced yet")), 'monitor') %}
+    <form method="post" action="/settings/libraries/computer-remove" data-confirm-sheet="{{ _("Disconnect %(a)s? It is cut off at once; its files stay where they are.", a=c.name) }}" data-confirm-label="{{ _("Remove") }}">
+        <input type="hidden" name="computer" value="{{ c.id }}">
+        <button type="submit" class="icon-btn" title="{{ _("Remove %(a)s", a=c.name) }}" aria-label="{{ _("Remove %(a)s", a=c.name) }}">{{ icon('x', 'icon-sm') }}</button></form>
+    {% endcall %}
+    {% endfor %}
+    {% for d in sync.devices if d.id not in _known %}
+    {% call item_row(d.name, (_("Connected now") if d.connected else _("Not connected now")) ~ ' · ' ~ _("Paired by hand, not through Secretary"), 'monitor') %}
+    <form method="post" action="/settings/libraries/device" data-confirm-sheet="{{ _("Stop syncing with %(a)s? The files already on the server stay.", a=(d.name)) }}" data-confirm-label="{{ _("Remove") }}">
+        <input type="hidden" name="device" value="{{ d.id }}"><input type="hidden" name="action" value="remove">
+        <button type="submit" class="icon-btn" title="{{ _("Remove %(a)s", a=(d.name)) }}" aria-label="{{ _("Remove %(a)s", a=(d.name)) }}">{{ icon('x', 'icon-sm') }}</button></form>
+    {% endcall %}
+    {% endfor %}
+    {% call item_row(_("Connect a computer"), _("Open Secretary on the computer, at home, and type the code it asks for"), 'plus') %}
+    <form method="post" action="/settings/libraries/pair-code" data-modal-follow class="form-inline"><button type="submit" class="btn btn-sm">{{ icon('key-round', 'icon-sm') }} {{ _("Get a code") }}</button></form>
+    {% endcall %}
+{% endcall %}
+{% call window_group('Folders') %}
+    {% for f in sync.pending_folders %}
+    {% call item_row(f.label|tr, _("Offered by %(a)s", a=(f.device_name)), 'folder-plus') %}
+    {% if f.joins %}
+    <form class="form-inline" method="post" action="/settings/libraries/volume">
+        <input type="hidden" name="folder" value="{{ f.id }}"><input type="hidden" name="device" value="{{ f.device }}">
+        <button type="submit" class="btn primary btn-sm">{{ icon('hard-drive', 'icon-sm') }} {{ _("Add to its volume") }}</button>
+    </form>
+    {% else %}
+    <a class="btn primary btn-sm" href="/settings/libraries/volume?{{ {'folder': f.id, 'device': f.device} | urlencode }}" data-modal>{{ icon('hard-drive', 'icon-sm') }} {{ _("New volume") }}</a>
+    {% endif %}
+    {% set _uses = [] %}
+    {% for k in kinds %}{% set _void = _uses.append({'label': _('Use as ') ~ k.name, 'icon': 'library', 'form_action': '/settings/libraries/folder', 'fields': {'folder': f.id, 'device': f.device, 'kind': k.uid}}) %}{% endfor %}
+    {% set _void = _uses.append({'label': _('Never offer this folder'), 'icon': 'eye-off', 'form_action': '/settings/libraries/volume', 'fields': {'folder': f.id, 'device': f.device, 'name': f.label, 'action': 'ignore'}}) %}
+    {{ action_menu(_uses, 'More for ' ~ f.label) }}
+    {% endcall %}
+    {% endfor %}
+    {% for f in sync.folders if f.kind != 'volume' %}
+    {% set _state = ((_("Paused: files moved") if f.held else _("Paused")) if f.paused else (f.done ~ '% · ' ~ ({'idle': 'Up to date', 'syncing': 'Syncing', 'scanning': 'Checking', 'sync-preparing': 'Preparing'}.get(f.state, f.state or 'Waiting'))|tr)) %}
+    {% call item_row(f.label|tr, _state ~ ((' · ' ~ f.error) if f.error else ''), 'folder-sync') %}
+    {% set _acts = [{'label': _('Resume syncing'), 'icon': 'play', 'form_action': '/settings/libraries/resume', 'fields': {'folder': f.id}}] if f.paused else [] %}
+    {% set _void = _acts.append({'label': _('Stop syncing'), 'icon': 'x', 'danger': true, 'form_action': '/settings/libraries/folder', 'fields': {'folder': f.id, 'action': 'remove'}, 'confirm': _("Stop syncing %(a)s? The files already on the server stay.", a=(f.label|tr))}) %}
+    {{ action_menu(_acts, _('Actions for %(what)s', what=(f.label|tr))) }}
+    {% endcall %}
+    {% endfor %}
+    {% if not sync.pending_folders and not (sync.folders | rejectattr('kind', 'equalto', 'volume') | list) %}
+    {% call item_row(_("No folder yet"), _("Choose Music, Books, Notes or others in Secretary on the computer"), 'folder') %}{% endcall %}
+    {% endif %}
+{% endcall %}
+{% call window_group('Volumes') %}
+    {% if not sync.home_shared %}
+    {% call item_row(_("Home"), _("Your own volume on the server · Not shared"), 'hard-drive') %}
+    {% set _home = [{'label': _('Open in Explorer'), 'icon': 'folder-open', 'href': '/explorer?' ~ ({'folder': 'files:Home'} | urlencode)}] %}
+    {% for d in sync.devices %}{% set _void = _home.append({'label': _('Share with ') ~ d.name, 'icon': 'plus', 'form_action': '/settings/libraries/volume', 'fields': {'folder': 'curodav-home', 'device': d.id, 'action': 'share-home'}}) %}{% endfor %}
+    {{ action_menu(_home, 'Share Home') }}
+    {% endcall %}
+    {% endif %}
+    {% for v in sync.volumes %}
+    {% set _state = (v.devices | join(', ') or _('No device')) ~ ' · ' ~ ('Receives only' if v.receive_only else 'Both ways')|tr ~ ' · ' ~ v.done ~ '% · ' ~ ({'idle': 'Up to date', 'syncing': 'Syncing', 'scanning': 'Checking', 'sync-preparing': 'Preparing'}.get(v.state, v.state or 'Waiting'))|tr %}
+    {% call item_row(v.name, _state ~ ((' · ' ~ v.error) if v.error else '') ~ ((' · ' ~ (_("Paused: files moved") if v.held else _("Paused"))) if v.paused else ''), 'hard-drive') %}
+    {% set _acts = [{'label': _('Open in Explorer'), 'icon': 'folder-open', 'href': '/explorer?' ~ ({'folder': 'files:Home' if v.home else 'files:Volumes/' ~ v.name} | urlencode)}] %}
+    {% if not v.home %}{% set _void = _acts.append({'label': _('Rename'), 'icon': 'edit', 'href': '/settings/libraries/volume?' ~ ({'folder': v.id, 'action': 'rename'} | urlencode), 'modal': true}) %}{% endif %}
+    {% if v.paused %}{% set _void = _acts.insert(0, {'label': _('Resume syncing'), 'icon': 'play', 'form_action': '/settings/libraries/resume', 'fields': {'folder': v.id}}) %}{% endif %}
+    {% if v.receive_only %}{% set _void = _acts.append({'label': _('Sync both ways'), 'icon': 'refresh-cw', 'form_action': '/settings/libraries/volume', 'fields': {'folder': v.id, 'action': 'both'}}) %}
+    {% else %}{% set _void = _acts.append({'label': _('Only receive from the devices'), 'icon': 'download', 'form_action': '/settings/libraries/volume', 'fields': {'folder': v.id, 'action': 'receive'}}) %}{% endif %}
+    {% for d in sync.devices if d.id not in v.device_ids %}{% set _void = _acts.append({'label': _('Share with ') ~ d.name, 'icon': 'plus', 'form_action': '/settings/libraries/volume', 'fields': {'folder': v.id, 'device': d.id, 'action': 'share'}}) %}{% endfor %}
+    {% set _void = _acts.append({'label': _('Stop syncing'), 'icon': 'x', 'danger': true, 'form_action': '/settings/libraries/volume', 'fields': {'folder': v.id, 'action': 'stop'}, 'confirm': ('Stop sharing Home? Its files stay on the server.' if v.home else 'Stop syncing ' ~ v.name ~ '? Its files stay on the server and move into Home.')}) %}
+    {{ action_menu(_acts, _('Actions for %(what)s', what=v.name)) }}
+    {% endcall %}
+    {% endfor %}
+{% endcall %}
+{% endif %}
 {% endcall %}
 {% endblock %}

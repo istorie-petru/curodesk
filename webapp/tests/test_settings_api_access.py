@@ -32,7 +32,7 @@ def test_a_new_token_is_shown_once_in_its_window(client):
     assert "Claude Code" in window and secret not in client.get(created.headers["location"]).text
     with _conn(client) as conn:
         assert access_tokens.check_token(conn, secret) is not None
-    assert "Claude Code" in client.get("/settings/connections").text
+    assert "Claude Code" in client.get("/settings/tools").text and "Claude Code" not in client.get("/settings/connections").text
 
 
 def test_connecting_an_app_makes_its_token_and_shows_the_qr_code(client):
@@ -94,6 +94,32 @@ def test_two_phones_of_one_app_are_two_rows_under_it_and_a_changed_access_shows(
     assert "<title>Mini" in client.get(f"/settings/api-access/tokens/{first}/edit").text  # the window says Mini, not Curodav Mini
 
 
+def test_tools_splits_curodesk_apps_from_mcp_and_scripts(client):
+    """Settings > Tools (István 2027-01-02): the addresses, New token before Activity, the reference on the wiki, and the connections
+    in two groups, each row carrying what the page sorts and filters by."""
+    with _conn(client) as conn:
+        access_tokens.create_app_token(conn, "sound")
+        access_tokens.create_personal_token(conn, "Backup script")
+    page = client.get("/settings/tools").text
+    own, others = page.split('id="tools-own"', 1)[1].split('id="tools-others"', 1)
+    assert 'data-label="music"' in own and "Backup script" not in own
+    assert 'data-label="backup script"' in others and "data-used=" in others and "data-made=" in others
+    assert "data-list-filter" in page and 'data-list-sort="used"' in page
+    assert page.index("New token") < page.index("Activity") and "wiki/API-Reference" in page
+    assert "/settings/tools/openapi.json" in page and client.get("/settings/connections/api").status_code == 404
+
+
+def test_phone_tokens_made_under_the_old_app_names_list_with_their_app(client):
+    from src import migrations
+
+    with _conn(client) as conn:
+        uid, _secret_ = access_tokens.create_personal_token(conn, "Curosound", access_tokens.APPS["sound"]["scopes"])
+        migrations._phone_tokens_renamed(conn)
+        conn.commit()
+        assert access_tokens.app_of(access_tokens.get_token(conn, uid)) == "sound"
+    assert 'data-label="music"' in client.get("/settings/tools").text.split('id="tools-others"')[0]
+
+
 def test_the_old_page_address_opens_connections(client):
     assert client.get("/settings/api-access").headers["location"] == "/settings/connections"
 
@@ -104,7 +130,7 @@ def test_removing_a_token_stops_it(client):
     client.post(f"/settings/api-access/tokens/{uid}/revoke", headers={"Origin": "http://testserver"})
     with _conn(client) as conn:
         assert access_tokens.check_token(conn, secret) is None
-    assert "Script" not in client.get("/settings/connections").text
+    assert "Script" not in client.get("/settings/tools").text
 
 
 def _secret(page: str) -> str:
@@ -123,7 +149,7 @@ def test_a_token_gets_exactly_the_switches_that_were_on(client):
     with _conn(client) as conn:
         token = access_tokens.check_token(conn, _secret(window), None)
     assert token["scopes"] == "read:university write:university"
-    assert "Reads university; edits university" in client.get("/settings/connections").text
+    assert "Reads university; edits university" in client.get("/settings/tools").text
 
 
 def test_changing_a_token_saves_and_says_so(client):
@@ -147,12 +173,12 @@ def test_a_change_is_listed_and_undone_from_settings(client):
             "name": "create_note", "arguments": {"title": "From the assistant"}}}, {"uid": "t", "scopes": "write:notes"})
         uid = result["result"]["structuredContent"]["uid"]
         change = conn.execute("SELECT uid FROM api_changes").fetchone()[0]
-    assert "Created note From the assistant" in client.get("/settings/connections/activity").text
+    assert "Created note From the assistant" in client.get("/settings/tools/activity").text
     done = client.post(f"/settings/api-access/changes/{change}/undo", headers={"Origin": "http://testserver"})
     assert done.headers["location"].endswith("note=Undone")
     with _conn(client) as conn:
         assert db.get_notebook_document(conn, uid) is None
-    assert "undone" in client.get("/settings/connections/activity").text
+    assert "undone" in client.get("/settings/tools/activity").text
 
 
 def test_the_backups_page_lists_the_start_backup_and_opens_it(client):

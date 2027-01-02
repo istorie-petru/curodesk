@@ -22,7 +22,7 @@
     {% if not v.acoustid_off %}
     {{ text_row('/settings/library/sources/acoustid', 'acoustid-key-form', 'api_key', 'AcoustID key', 'Saved' if v.acoustid_key else 'A free application key from acoustid.org (New application)', '', 'key-round', 'password', {'on': '1', 'back': '/settings/web-apps/sound'}) }}
     {% endif %}
-    {{ link_row('/settings/connections#connections-sync', 'Sync from your computer', sync_hint, icon_name='folder-sync') }}
+    {{ link_row('/settings/connections#sync-engine-row', 'Sync engine', sync_hint, icon_name='folder-sync') }}
 </div>
 {% elif app.key == 'curocast' %}
 {% call section_row('', id='feeds') %}{{ _("Feeds") }}{% endcall %}
@@ -44,14 +44,14 @@
 {% call section_row('', id='watching') %}{{ _("Watching") }}{% endcall %}
 <div class="card">
     {{ menu_row('Videos folder', 'Films and series stream from it', [{'label': _('Open in the explorer'), 'icon': 'folder', 'href': '/explorer?folder=files:Collections/Videos'}], 'Videos folder actions', icon_name='folder') }}
-    {{ link_row('/settings/connections#connections-sync', 'Sync from your computer', sync_hint, icon_name='folder-sync') }}
+    {{ link_row('/settings/connections#sync-engine-row', 'Sync engine', sync_hint, icon_name='folder-sync') }}
 </div>
 {% elif app.key == 'pineart' %}
 {% call section_row('', id='pictures') %}{{ _("Pictures") }}{% endcall %}
 <div class="card">
     {{ menu_row('Pictures', 'Collections/Pictures', [{'label': _('Open in the explorer'), 'icon': 'folder', 'href': '/explorer?folder=files:Collections/Pictures'}], 'Pictures actions', icon_name='image') }}
     {{ menu_row('Photos', 'Collections/Photos', [{'label': _('Open in the explorer'), 'icon': 'folder', 'href': '/explorer?folder=files:Collections/Photos'}], 'Photos actions', icon_name='camera') }}
-    {{ link_row('/settings/connections#connections-sync', 'Sync from your computer', sync_hint, icon_name='folder-sync') }}
+    {{ link_row('/settings/connections#sync-engine-row', 'Sync engine', sync_hint, icon_name='folder-sync') }}
 </div>
 {% endif %}
 {% if sources %}

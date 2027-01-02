@@ -38,7 +38,7 @@ SETTINGS_GROUPS = [
     {"name": "General", "icon": "user-check", "items": [("Profile", "/settings/your-profile"), ("Notifications", "/settings/notifications"), ("Preferences", "/settings/general"), ("Appearance", "/settings/appearance")]},
     {"name": "Spaces and tags", "icon": "tag", "items": [("Spaces", "/settings/groups"), ("Tags", "/settings/labels")]},
     {"name": "Plugins", "icon": "blocks", "items": [("Plugins", "/settings/plugins"), ("Calendar", "/settings/calendar"), ("Tasks", "/settings/tasks")]},
-    {"name": "Connections", "icon": "link", "items": [("Connections", "/settings/connections")]},
+    {"name": "Connections", "icon": "link", "items": [("Connections", "/settings/connections"), ("Tools", "/settings/tools")]},  # Tools: MCP, API, tokens (István 2027-01-02)
     {"name": "Data", "icon": "database", "home": "/settings/data-maintenance", "items": [("Storage", "/settings/storage"), ("Backups", "/settings/backups"), ("Data", "/settings/data-maintenance"), ("Logs", "/settings/logs")]},
 ]
 
