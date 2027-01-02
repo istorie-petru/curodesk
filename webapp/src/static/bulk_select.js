@@ -5,7 +5,6 @@
     const table = document.getElementById(cfg.tableId);
     const bar = document.getElementById(cfg.barId);
     const countEl = cfg.countId ? document.getElementById(cfg.countId) : null;
-    const actionsSlot = bar ? bar.closest(".page-header-narrow-actions") : null;
     if (instances[cfg.tableId]) {
       instances[cfg.tableId]();
       delete instances[cfg.tableId];
@@ -43,10 +42,8 @@
       if (selected.size > 0) {
         bar.style.display = "flex";
         if (countEl) countEl.textContent = `${selected.size} selected`;
-        if (actionsSlot) actionsSlot.classList.add("has-visible-bulk-bar");
       } else {
         bar.style.display = "none";
-        if (actionsSlot) actionsSlot.classList.remove("has-visible-bulk-bar");
         if (countEl) countEl.textContent = "";
       }
     }
@@ -172,7 +169,11 @@
               body: JSON.stringify({ uids }),
             });
             if (!resp.ok) throw new Error("bulk delete failed");
-            cd.toast({ title: "Deleted", message: `${uids.length} ${label}${uids.length === 1 ? "" : "s"}`, level: "quiet" });
+            const result = await resp.json().catch(() => ({}));
+            const done = typeof result.count === "number" ? result.count : uids.length;
+            // What could not go (an entry type still in use, say) stays, and the toast says why.
+            if (result.skipped && result.skipped.length) cd.toast({ message: result.skipped.join("\n"), variant: "error" });
+            if (done) cd.toast({ title: "Deleted", message: `${done} ${label}${done === 1 ? "" : "s"}`, level: "quiet" });
             const claimed =
               cfg.changeType && window.ccApi && window.ccApi.dispatchChange
                 ? window.ccApi.dispatchChange({ type: cfg.changeType, action: "delete" })

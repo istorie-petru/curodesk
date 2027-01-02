@@ -565,32 +565,46 @@ p.view-desc {
   font-size: 13px;
   margin-bottom: 16px;
 }
+/* The selection bar: the same small pill as Sound's and the rest of Curo (István 2027-01-02), floating over the foot of the
+   board: how many, the actions as round icons, a thin line, then x to clear. */
 .bulk-toolbar {
   display: none;
-  gap: 10px;
+  position: fixed;
+  z-index: 39;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  gap: 2px;
   align-items: center;
-  padding: 10px 14px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  border-radius: var(--radius-sm);
-  margin-bottom: 14px;
-  font-size: 13px;
-  flex-wrap: wrap;
+  padding: 4px 6px 4px 14px;
+  background: var(--bg-elevated, var(--color-surface));
+  color: var(--fg-primary);
+  border: 1px solid var(--separator, var(--border));
+  border-radius: 99px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .12);
+  font-size: var(--text-sm, 13px);
 }
 .bulk-toolbar.active {
   display: flex;
 }
-.bulk-toolbar button {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  color: #fff;
-  border-radius: 14px;
-  padding: 5px 10px;
-  font-size: 12px;
-  cursor: pointer;
+.bulk-toolbar-count {
+  margin-right: 8px;
+  color: var(--fg-secondary);
+  white-space: nowrap;
 }
-.bulk-toolbar button:hover {
-  background: rgba(255, 255, 255, 0.15);
+.bulk-toolbar .icon-btn {
+  border-radius: 50%;
+}
+.bulk-toolbar .icon-btn.is-danger {
+  color: var(--danger);
+}
+.bulk-toolbar .bulk-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--separator, var(--border));
 }
 .masonry {
   position: relative;

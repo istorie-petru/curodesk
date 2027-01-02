@@ -3,18 +3,17 @@
 {% from "_empty_state.html" import empty_state %}
 {% from "_journal_strip.html" import journal_strip %}
 {% from "_folder_icon.html" import folder_icon %}
-{% from "_bulk_actions_bar.html" import bulk_actions_bar, bulk_count %}
+{% from "_bulk_actions_bar.html" import bulk_actions_bar %}
 {% from "_page_header_narrow.html" import page_header_narrow with context %}
 {% from "_header_bar.html" import header_bar %}
 {% from "_widget_items.html" import widget_pill %}
 {% block title %}{{ folder_name }} {{ _("- Notebook") }}{% endblock %}
 {% block main_class %}main-full-width notebook-main notebook-folder-page{% endblock %}
 {% block content %}
-{% set _count_extra %}<span class="notebook-browse-doc-count">{{ _("%(a)s note%(b)s", a=(total), b=('s' if total != 1 else '')) }}</span>{{ bulk_count("notebook") }}{% endset %}
+{% set _count_extra %}<span class="notebook-browse-doc-count">{{ _("%(a)s note%(b)s", a=(total), b=('s' if total != 1 else '')) }}</span>{% endset %}
 {% call page_header_narrow(folder_name, folder_icon_name, title_extra=_count_extra) %}
 {{ header_bar('/notebook', 'Search notes', part='note') }}
     {% if journal_weeks %}{{ journal_strip(journal_weeks, '') }}{% endif %}
-    {{ bulk_actions_bar("notebook", edit=true) }}
     <form method="get" action="/notebook/folder" id="notebook-folder-form" class="form-inline" data-smart-form>
         <input type="hidden" name="kind" value="{{ kind }}">
         {% if kind != 'unfiled' %}<input type="hidden" name="name" value="{{ name }}">{% endif %}
@@ -75,6 +74,8 @@
     {% call empty_state('No documents here', icon_name='notebook') %}<a href="/notebook" class="btn ghost">{{ _("All folders") }}</a>{% endcall %}
     {% endif %}
 </div>
+{# A selection shows as the small bar floating over the foot of the page (as in Sound), never in the header. #}
+{{ bulk_actions_bar("notebook", edit=true) }}
 {% endblock %}
 {% block extra_scripts %}
 <script defer src="{{ static_url('notebook/notebook_find.js') }}"></script>

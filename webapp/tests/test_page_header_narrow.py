@@ -231,24 +231,23 @@ class TestBulkActionsBarRelocatedIntoHeader:
     a standalone row below the header."""
 
     def _assert_bulk_bar_in_actions_slot(self, body: str, id_prefix: str) -> None:
-        # 2026-12-21: the bulk bar is the kit's <cd-bulk-bar> (it draws its
-        # own Clear/Delete) and an unslotted child of <cd-header-bar>, which
-        # puts it in the tools; the count sits in the title slot, so it
-        # stays on the first row (2026-09-12 feedback).
+        # 2027-01-02 (István: "what does that text in the headerbar has to be
+        # there"): the bulk bar is the kit's <cd-bulk-bar>, the small pill
+        # floating over the foot of the page as in Sound. It sits after the
+        # header and draws its own count, so nothing of it is in the header.
         head = _header(body)
-        assert f'<cd-bulk-bar prefix="{id_prefix}"' in head
-        title = head.index('slot="title"')
-        assert title < head.index(f'id="{id_prefix}-bulk-count"')
+        assert "cd-bulk-bar" not in head and "bulk-count" not in head
+        assert body.index(f'<cd-bulk-bar prefix="{id_prefix}"') > body.index("</cd-header-bar>")
 
-    def test_holidays_bulk_bar_is_inside_the_actions_slot(self, conn):
+    def test_holidays_bulk_bar_floats_below_the_header(self, conn):
         resp = taxonomy_router.manage_calendar(_bare_request("/settings/calendar"), view="holidays", conn=conn)
         self._assert_bulk_bar_in_actions_slot(resp.body.decode(), "holidays")
 
-    def test_time_blocks_bulk_bar_is_inside_the_actions_slot(self, conn):
+    def test_time_blocks_bulk_bar_floats_below_the_header(self, conn):
         resp = taxonomy_router.manage_calendar(_bare_request("/settings/calendar"), view="time-blocks", conn=conn)
         self._assert_bulk_bar_in_actions_slot(resp.body.decode(), "time-blocks")
 
-    def test_labels_bulk_bar_is_inside_the_actions_slot(self, conn):
+    def test_labels_bulk_bar_floats_below_the_header(self, conn):
         resp = labels_router.manage_labels(_bare_request("/settings/labels"), conn=conn)
         self._assert_bulk_bar_in_actions_slot(resp.body.decode(), "labels")
 

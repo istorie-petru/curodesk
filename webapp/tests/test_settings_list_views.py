@@ -57,6 +57,26 @@ def test_a_subject_answers_its_key(client):
     assert _made(client, "/settings/notebook/entry-subjects", {"original": "", "name": "History"})["form_values"] == {"original": "History"}
 
 
+def test_entry_types_are_deleted_several_at_once_and_the_default_stays(client):
+    for name in ("Place", "Person"):
+        _made(client, "/settings/notebook/entry-kinds", {"original": "", "name": name})
+    page = client.get("/settings/notebook?view=entry-types").text
+    assert '<cd-bulk-bar prefix="notebook-list"' in page and 'data-uid="Place"' in page
+    answer = client.post("/settings/notebook/entry-kinds/bulk-delete", json={"uids": ["Place", "Person", "Term"]}).json()
+    assert answer["count"] == 2 and len(answer["skipped"]) == 1 and answer["skipped"][0].startswith("Term:")
+    page = client.get("/settings/notebook?view=entry-types").text
+    assert 'data-uid="Place"' not in page and 'data-uid="Term"' in page
+
+
+def test_subjects_and_fields_are_deleted_several_at_once(client):
+    for name in ("History", "Latin"):
+        _made(client, "/settings/notebook/entry-subjects", {"original": "", "name": name})
+    assert client.post("/settings/notebook/entry-subjects/bulk-delete", json={"uids": ["History", "Latin"]}).json()["count"] == 2
+    uid = _made(client, "/settings/notebook", {"label": "Mood", "type": "text"})["uid"]
+    assert client.post("/settings/notebook/fields/bulk-delete", json={"uids": [uid]}).json()["count"] == 1
+    assert client.post("/settings/notebook/fields/bulk-delete", json={"uids": []}).status_code == 400
+
+
 def test_semester_asks_before_its_class_end_removes_classes(client, monkeypatch):
     from src.plugins.curodemic import university_plan as up
 

@@ -647,7 +647,8 @@ h2.dp-ex-section{display:flex; align-items:baseline; gap:1em;}
 /* Several parts picked (István 2026-12-13): the Tasks selection bar, floating over the foot of the pages, above the zoom bar. */
 .dd-paper{position:relative;}
 .dd-selbar:not([hidden]){display:flex;}
-.dd-paper .selection-bar.bulk-actions-bar{bottom:calc(44px + var(--space-3));}
+/* Over the foot of the pages, not the window (the inspector sits to the right). */
+.dd-paper .selection-bar.bulk-actions-bar.dd-selbar{position:absolute; left:50%; bottom:calc(44px + var(--space-3));}
 .dd-module.is-picked > .dd-module-head{background:color-mix(in srgb, var(--accent) 8%, transparent);}
 
 /* documents made from zero (István 2026-12-17): slides, and the parts of letters, forms, posters, plans and CVs (texign/parts.py) */

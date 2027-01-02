@@ -7,7 +7,8 @@ checkbox (weekday picks and bulk-select rows); it only shrinks.
 from pathlib import Path
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "src" / "templates"
-MODAL_CHECKBOXES = {"_habit_task_fields.html", "settings_time_blocks.html", "settings_notebook.html", "taxonomy.html"}
+# settings_notebook_list.html: bulk-select rows on entry types, subjects and fields (István 2027-01-02).
+MODAL_CHECKBOXES = {"_habit_task_fields.html", "settings_time_blocks.html", "settings_notebook.html", "settings_notebook_list.html", "taxonomy.html"}
 
 
 def _modal_templates() -> dict[str, str]:

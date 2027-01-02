@@ -4,12 +4,8 @@
 {% block title %}{{ title }} {{ _("- Settings") }}{% endblock %}
 {% block content %}
 {% from "_page_header_narrow.html" import page_header_narrow with context %}
-{% from "_bulk_actions_bar.html" import bulk_actions_bar, bulk_count %}
-{% set _count %}{{ bulk_count("labels") }}{{ bulk_count("holidays") }}{{ bulk_count("time-blocks") }}{% endset %}
-{% call page_header_narrow(title, page_icon, title_extra=_count) %}
-{{ bulk_actions_bar("labels", merge_label="Merge", edit=true) }}
-{{ bulk_actions_bar("holidays") }}
-{{ bulk_actions_bar("time-blocks") }}
+{% from "_bulk_actions_bar.html" import bulk_actions_bar %}
+{% call page_header_narrow(title, page_icon) %}
 {% if view == 'labels' %}
 <form method="get" action="/settings/labels" id="labels-show-form">
     {% set fd_name = 'show' %}{% set fd_label = _('Show') %}{% set fd_mode = 'single' %}{% set fd_form_id = 'labels-show-form' %}
@@ -46,6 +42,10 @@
     </div>
 </div>
 </div>
+{# A selection shows as the small bar floating over the foot of the page (as in Sound), never in the header. #}
+{{ bulk_actions_bar("labels", merge_label="Merge", edit=true) }}
+{{ bulk_actions_bar("holidays") }}
+{{ bulk_actions_bar("time-blocks") }}
 {% endblock %}
 {% block extra_scripts %}
 <script defer src="{{ static_url('bulk_select.js') }}"></script>

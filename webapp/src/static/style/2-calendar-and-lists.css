@@ -1649,20 +1649,11 @@ button.btn.btn-sm, a.btn.btn-sm{padding:4px 10px; font-size:var(--text-sm);}
 .page-header-narrow-actions{
   display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;
 }
-.page-header-narrow-actions:not(:has(> :not(.bulk-actions-bar):not(.filter-bar))):not(.has-visible-bulk-bar){
+.page-header-narrow-actions:not(:has(> :not(.bulk-actions-bar):not(.filter-bar))){
   display:none;
 }
-.page-header-narrow-actions .filter-dropdown-trigger,
-.page-header-narrow-actions .bulk-actions-bar .btn{
+.page-header-narrow-actions .filter-dropdown-trigger{
   min-width:112px; height:32px; justify-content:center;
-}
-/* Bulk buttons are icon-only (Phase D): a square, not the 112px text-button width. */
-.page-header-narrow-actions .bulk-actions-bar .btn.btn-icon-only{min-width:32px; width:32px; padding:0;}
-@media (min-width:721px){
-  .page-header-narrow-actions.has-visible-bulk-bar .bulk-actions-bar ~ .filter-dropdown{
-    margin-left:var(--space-1); padding-left:var(--space-3);
-    border-left:1px solid var(--border);
-  }
 }
 /* Month's Month|Day .segmented switch (calendar_month.html's own
    `.calendar-subnav`) is the one other actions-slot control besides

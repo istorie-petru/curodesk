@@ -41,24 +41,8 @@
 @media (hover:none){ .contact-list-calm .contact-row-wrap > .action-menu{opacity:1;} }
 @media (max-width:720px){ .contact-row-tag{display:none;} }
 
-/* The selection bar: one quiet pill floating over the foot of the list (Clear, how many, Edit, Delete), never in the header. */
-main.main-shell:has(> .selection-bar){position:relative;}
-.selection-bar.bulk-actions-bar{position:absolute; z-index:30; left:50%; bottom:var(--space-5); transform:translateX(-50%); flex-wrap:nowrap; gap:var(--space-1);
-  padding:4px; border-radius:999px; background:var(--bg-elevated); border:1px solid var(--border); box-shadow:var(--elevation-3);
-  animation:selection-bar-in var(--dur-fast, .15s) var(--ease-standard, ease-out);}
-.selection-bar .bulk-count{padding-inline:var(--space-1) var(--space-2); font-weight:var(--font-weight-regular); color:var(--fg-primary); font-variant-numeric:tabular-nums;}
-.selection-bar .bulk-count::after{content:""; display:inline-block; width:1px; height:16px; margin-left:var(--space-3); vertical-align:middle; background:var(--border);}
-.selection-bar .btn.btn-icon-only{min-width:32px; width:32px; height:32px; padding:0; border-radius:50%;}
-.selection-bar .btn.danger{background:none; border-color:transparent; box-shadow:none; color:var(--danger);}
-.selection-bar .btn.danger:hover{background:color-mix(in srgb, var(--danger) 12%, transparent);}
 /* Room under the last row, so the floating bar never covers it. */
 #tasks-body, #contacts-body{padding-bottom:88px;}
-@keyframes selection-bar-in{from{opacity:0; transform:translate(-50%, 8px);} to{opacity:1; transform:translate(-50%, 0);}}
-@media (prefers-reduced-motion:reduce){ .selection-bar.bulk-actions-bar{animation:none;} }
-/* On a phone the page itself scrolls, so the bar stays in view above the bottom bar wherever the list is scrolled to:
-   a selection is never running unseen (István 2026-12-16). */
-@media (max-width:720px){ .selection-bar.bulk-actions-bar{position:fixed; bottom:calc(64px + var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index:calc(var(--z-mobile-tabbar, 50) + 1);} }
-
 /* Drag and drop between sections (computer only, like the parts in Documents): the task being moved fades, the section
    under the pointer takes a soft tint with a dashed outline. */
 .task-list.is-dragging-task .task-row{cursor:grabbing;}

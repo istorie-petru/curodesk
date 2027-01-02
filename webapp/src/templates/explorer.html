@@ -202,6 +202,7 @@
         <span class="book-bar-count" id="explorer-selection-count" role="status"></span>
         {% set _book_cmds = [('book-tidy', 'sparkles', 'Tidy titles from file names'), ('book-swap', 'repeat', 'Swap title and author'), ('book-undo', 'undo-2', 'Undo')] if book_table else [] %}
         {% for cmd, ic, label in [('select-all', 'check-square', 'Select all'), ('cut', 'scissors', 'Cut'), ('copy', 'copy', 'Copy'), ('download-all', 'download', 'Download'), ('export', 'file-output', 'Export notes'), ('bulk-edit', 'edit', 'Edit')] + _book_cmds + [('restore', 'rotate-ccw', 'Restore'), ('bin-restore', 'rotate-ccw', 'Restore'), ('delete', 'trash', 'Delete'), ('bin-purge', 'trash', 'Delete permanently'), ('clear', 'x', 'Clear the selection')] %}
+        {% if cmd == 'clear' %}<span class="book-bar-sep"></span>{% endif %}
         <button type="button" class="icon-btn" data-explorer-cmd="{{ cmd }}" title="{{ label|tr }}" aria-label="{{ label|tr }}">{{ icon(ic, 'icon-sm') }}</button>
         {% endfor %}
     </div>

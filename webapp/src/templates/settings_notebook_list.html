@@ -1,15 +1,19 @@
 {% extends "base.html" %}
 {% from "_action_menu.html" import action_menu %}
 {% from "_empty_state_row.html" import empty_state_row %}
+{% from "_inputs.html" import checkbox_input %}
+{% from "_bulk_actions_bar.html" import bulk_actions_bar %}
+{% macro _select(uid, name) %}<td class="col-select">{{ checkbox_input({'class': 'row-select', 'data-uid': uid, 'aria-label': _("Select %(a)s", a=(name)), 'autocomplete': 'off'}) }}</td>{% endmacro %}
 {% set page_add = {'href': add_url, 'label': add_label} %}
 {% block title %}{{ list_title }} {{ _("- Notebook settings") }}{% endblock %}
 {% block content %}
 {% from "_page_header_narrow.html" import page_header_narrow with context %}
 {{ page_header_narrow(list_title, "file-text") }}
 <div id="modal-target">
-<div class="card">
+<div class="card table-scroll table-responsive" id="notebook-list-table">
     <table class="cd-table entity-table settings-table">
         <thead><tr>
+            <th class="col-select">{{ checkbox_input({'class': 'select-all', 'aria-label': _('Select all'), 'autocomplete': 'off'}) }}</th>
             <th class="col-name">{{ column_name }}</th>
             {% if view == 'fields' %}<th class="col-meta col-opt-2">{{ _("Type") }}</th><th class="col-meta col-opt-1">{{ _("Default") }}</th>
             {% elif view == 'subjects' %}<th class="col-meta col-opt-1">{{ _("Entries") }}</th>
@@ -20,22 +24,25 @@
         {% if view == 'entry-types' %}
         {% for k in entry_kinds %}
         <tr class="entity-row">
+            {{ _select(k.name, k.name|tr) }}
             <td class="col-name"><span class="cell-tag cal-{{ k.color }}">{{ icon(k.icon, 'icon-sm') }} {{ k.name|tr }}</span></td>
             <td class="col-meta col-opt-1" title="{{ k.fields | join(', ') }}">{{ k.fields | join(', ') if k.fields else 'No fields' }}</td>
             <td class="col-actions-narrow">{{ action_menu([{'label': _('Edit'), 'icon': 'edit', 'href': '/settings/notebook/entry-kinds/edit?name=' ~ (k.name | urlencode), 'modal': true}], _('Actions for %(what)s', what=k.name)) }}</td>
         </tr>
-        {% else %}{{ empty_state_row(3, 'No entry types yet.') }}{% endfor %}
+        {% else %}{{ empty_state_row(4, 'No entry types yet.') }}{% endfor %}
         {% elif view == 'subjects' %}
         {% for s in entry_subjects %}
         <tr class="entity-row">
+            {{ _select(s.name, s.name|tr) }}
             <td class="col-name"><span class="cell-tag cal-{{ s.color }}">{{ s.name|tr }}</span></td>
             <td class="col-meta col-opt-1">{{ s.used }}</td>
             <td class="col-actions-narrow">{{ action_menu([{'label': _('Edit'), 'icon': 'edit', 'href': '/settings/notebook/entry-subjects/edit?name=' ~ (s.name | urlencode), 'modal': true}], _('Actions for %(what)s', what=s.name)) }}</td>
         </tr>
-        {% else %}{{ empty_state_row(3, 'No subjects yet.') }}{% endfor %}
+        {% else %}{{ empty_state_row(4, 'No subjects yet.') }}{% endfor %}
         {% else %}
         {% for f in fields %}
         <tr class="entity-row">
+            {% if f.builtin %}<td class="col-select"></td>{% else %}{{ _select(f.uid, f.label or f.key) }}{% endif %}
             <td class="col-name"><span class="label-name" title="{{ f.label or f.key }}">{{ f.label or f.key }}</span></td>
             <td class="col-meta col-opt-2">{{ f.type }}</td>
             <td class="col-meta col-opt-1" title="{{ f.default_value or '' }}">{{ f.default_value or '—' }}</td>
@@ -44,10 +51,24 @@
                 + ([] if f.builtin else [{'label': _('Delete'), 'icon': 'trash', 'danger': true, 'form_action': '/settings/notebook/' ~ f.uid ~ '/delete',
                      'confirm': 'Delete "' ~ (f.label or f.key) ~ '"? Notes keep any values already stored under it.'}]), _('Actions for %(what)s', what=(f.label or f.key))) }}</td>
         </tr>
-        {% else %}{{ empty_state_row(4, 'No fields yet.') }}{% endfor %}
+        {% else %}{{ empty_state_row(5, 'No fields yet.') }}{% endfor %}
         {% endif %}
         </tbody>
     </table>
 </div>
 </div>
+{# Several at once (István 2027-01-02): tick rows, then Delete in the small bar floating over the foot of the page. #}
+{{ bulk_actions_bar("notebook-list") }}
+{% endblock %}
+{% block extra_scripts %}
+<script defer src="{{ static_url('bulk_select.js') }}"></script>
+<script nonce="{{ csp_nonce() }}">
+document.addEventListener("DOMContentLoaded", () => {
+    const what = {{ {'entry-types': ['entry type', '/settings/notebook/entry-kinds/bulk-delete'], 'subjects': ['subject', '/settings/notebook/entry-subjects/bulk-delete'], 'fields': ['field', '/settings/notebook/fields/bulk-delete']}[view] | tojson }};
+    window.CCBulkSelect.init({
+        tableId: "notebook-list-table", barId: "notebook-list-bulk-bar", countId: "notebook-list-bulk-count", clearId: "notebook-list-bulk-clear",
+        deleteButtonId: "notebook-list-bulk-delete", deleteUrl: what[1], itemLabel: what[0],
+    });
+});
+</script>
 {% endblock %}
