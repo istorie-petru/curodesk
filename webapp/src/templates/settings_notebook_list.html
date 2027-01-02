@@ -10,7 +10,7 @@
 {% from "_page_header_narrow.html" import page_header_narrow with context %}
 {{ page_header_narrow(list_title, "file-text") }}
 <div id="modal-target">
-<div class="card" id="notebook-list-table">
+<div class="card table-scroll table-responsive" id="notebook-list-table">
     <table class="cd-table entity-table settings-table">
         <thead><tr>
             <th class="col-select">{{ checkbox_input({'class': 'select-all', 'aria-label': _('Select all'), 'autocomplete': 'off'}) }}</th>
