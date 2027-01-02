@@ -115,7 +115,7 @@ HUB_DESCRIPTIONS = {
     "Spaces and tags": "The spaces and tags that tie everything together",
     "Plugins": "Switch the parts of Curodesk on or off and open their settings",
     "TeX engine": "Documents: TeX Live, new documents, themes and every build",
-    "Connections": "Phone apps, computers and volumes that sync, AI and other tools",
+    "Connections": "Phone apps, computers and the sync engine; Tools for MCP, the API and tokens",
     "Data": "Storage, backups, export and import, maintenance, logs",
 }
 def _hub_groups() -> list[dict]:

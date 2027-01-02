@@ -1294,5 +1294,9 @@
   "%(num)s nu a putut fi",
   "%(num)s nu au putut fi",
   "%(num)s nu au putut fi"
- ]
+ ],
+ "Computers and folders": "Calculatoare și dosare",
+ "Not installed on the server": "Nu este instalat pe server",
+ "Off. Keeps music, videos, notes, books, photos and your volumes the same on the server and your computers": "Oprit. Păstrează la fel muzica, videoclipurile, notițele, cărțile, fotografiile și volumele tale pe server și pe calculatoare",
+ "Starting": "Pornește"
 }

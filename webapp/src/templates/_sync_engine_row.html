@@ -1,0 +1,30 @@
+{# The Sync engine as ONE row on Connections (István 2027-01-02: the switch, "Devices and folders" and "Right now" were three rows).
+   The hint says what it syncs; the ⋯ opens the window (computers, folders, volumes) and holds Check now, Pause and Resume; the switch
+   starts and stops it. Expects `sync` (syncthing_service.status). #}
+{% from "_action_menu.html" import action_menu %}
+{% from "_inputs.html" import switch_input %}
+{% if not sync.installed %}
+<div class="settings-field-row" id="sync-engine-row">
+    <span class="settings-row-badge" aria-hidden="true">{{ icon('refresh-cw', 'icon-sm') }}</span>
+    <span class="settings-field-label">{{ _("Sync engine") }}<span class="settings-field-hint">{{ _("Not installed on the server") }}</span></span>
+</div>
+{% else %}
+{% set _on = sync.running and sync.device_id %}
+{% set _waiting = sync.pending_folders | length %}
+{% set _known = sync_computers | map(attribute='syncthing_id') | list %}
+{% set _computers = (sync_computers | length) + (sync.devices | rejectattr('id', 'in', _known) | list | length) %}
+<div class="settings-field-row" id="sync-engine-row">
+    <span class="settings-row-badge" aria-hidden="true">{{ icon('refresh-cw', 'icon-sm') }}</span>
+    <label class="settings-field-label" for="syncthing-form-switch">{{ _("Sync engine") }}<span class="settings-field-hint">{% if _on %}{{ ngettext('%(num)s computer', '%(num)s computers', _computers) }} · {{ ngettext('%(num)s folder syncing', '%(num)s folders syncing', sync.folders|length + sync.volumes|length) }}{% if _waiting %} · {{ ngettext('%(num)s waiting', '%(num)s waiting', _waiting) }}{% endif %}{% elif sync.running %}{{ _("Starting") }}{% else %}{{ _("Off. Keeps music, videos, notes, books, photos and your volumes the same on the server and your computers") }}{% endif %}</span></label>
+    <span class="spacer"></span>
+    {% if _on %}
+    {{ action_menu([{'label': _('Computers and folders'), 'icon': 'folder-sync', 'href': '/settings/libraries/sync', 'modal': true},
+                    {'label': _('Check every folder now'), 'icon': 'refresh-cw', 'form_action': '/settings/libraries/sync-engine/do', 'fields': {'action': 'scan'}},
+                    {'label': _('Pause all syncing'), 'icon': 'pause', 'form_action': '/settings/libraries/sync-engine/do', 'fields': {'action': 'pause'}},
+                    {'label': _('Resume all syncing'), 'icon': 'play', 'form_action': '/settings/libraries/sync-engine/do', 'fields': {'action': 'resume'}}], _('Sync engine actions')) }}
+    {% endif %}
+    <form class="form-inline" method="post" action="/settings/libraries/syncthing" id="syncthing-form">
+        {{ switch_input({'name': 'on', 'value': '1', 'id': 'syncthing-form-switch', 'checked': sync.running, 'data-change-submit': true}) }}
+    </form>
+</div>
+{% endif %}

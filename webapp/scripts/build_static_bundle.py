@@ -22,7 +22,7 @@ BUNDLES = {
         "async_crud", "inline_edit", "notebook_export", "series_scope", "entry_reference_pages", "citation_fields", "library_add",
         "library_entry", "entry_fields", "label_role_picker", "label_form_picker", "university_way", "holiday_date_sync",
         "notebook_field_options_rows", "notebook_new_note", "smart_region", "finance_transaction_form", "calendar_past", "command_palette",
-        "quick_add", "quick_next", "entry_type", "where_pick", "page_swap", "settings_sections",
+        "quick_add", "quick_next", "entry_type", "where_pick", "page_swap", "settings_sections", "settings_list_tools",
     ],
 }
 

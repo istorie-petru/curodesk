@@ -136,6 +136,7 @@ class TestSettingsHub:
             "/settings/labels",
             "/settings/groups",
             "/settings/storage",  # 2026-12-22
+            "/settings/tools",  # 2027-01-02: AI and other tools left Connections for a page of their own
             "/settings/backups",  # 2026-12-22
             "/settings/notebook",  # 2026-10-02
             "/settings/web-apps",  # 2026-12-13: Settings > Library became the Plack view of Web apps

@@ -98,10 +98,6 @@ def of_token(conn, token_uid: str) -> str | None:
     return next((k for k, v in computers(conn).items() if token_uid and v.get("token_uid") == token_uid), None)
 
 
-def token_uids(conn) -> set[str]:
-    return {v["token_uid"] for v in computers(conn).values() if v.get("token_uid")}
-
-
 # ---------------------------------------------------------------- lock 1: in person, at home
 def new_code(conn) -> str:
     """A one-time pairing code for the Settings page (10 minutes, used once). Only its hash is kept."""

@@ -160,6 +160,18 @@ def _open_curotrack(conn: sqlite3.Connection) -> None:
     curotrack_db.attach(conn, _database_file(conn))
 
 
+# The phone apps' tokens keep the name they were made under; the apps were renamed (5bb30120), so a token made before still said
+# "Curoread" and showed under Tools as a script of its own instead of under Connections, Phone apps.
+_OLD_APP_NAMES = {"Curoread": "Library", "Curofinn": "Movies", "Curosound": "Music", "Pineart": "Art", "Purse": "Money", "Curocast": "Feeds"}
+
+
+def _phone_tokens_renamed(conn: sqlite3.Connection) -> None:
+    if not conn.execute("SELECT 1 FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND name = 'api_tokens'").fetchone():
+        return
+    for old, new in _OLD_APP_NAMES.items():
+        conn.execute("UPDATE api_tokens SET name = ? WHERE kind = 'personal' AND name = ?", (new, old))
+
+
 MIGRATIONS: list[Migration] = [
     Migration(190, "Apps beside the hub keep links to their items, and a changes feed tells them what changed", _links_and_feed),
     Migration(191, "Academic courses you teach keep each lesson's plans, worksheet and note, and syllabus topics may carry hours", _lessons),
@@ -170,6 +182,7 @@ MIGRATIONS: list[Migration] = [
     Migration(195, "Curocast follows podcasts: a feed knows it is one, an episode keeps its audio and how far it was heard", _podcast_columns),
     Migration(196, "API activity logged before calls said what they did is written the way it is shown now", _activity_described),
     Migration(197, "An organisation can be part of another one: a parent company, or a federation it belongs to", _organisation_parents),
+    Migration(198, "Phone app connections made before the apps were renamed take the apps' new names, so they list with their app", _phone_tokens_renamed),
 ]
 
 
