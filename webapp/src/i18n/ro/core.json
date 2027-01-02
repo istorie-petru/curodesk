@@ -1269,5 +1269,6 @@
   "Sub %(num)s pagină",
   "Sub %(num)s pagini",
   "Sub %(num)s de pagini"
- ]
+ ],
+ "Rated %(n)s of %(m)s": "Notat cu %(n)s din %(m)s"
 }

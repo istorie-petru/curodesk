@@ -55,10 +55,10 @@
 .plk-card:focus-visible .plk-card-art{outline:2px solid var(--accent); outline-offset:2px;}
 .plk-card-title{font-size:var(--text-sm); font-weight:var(--font-weight-regular); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .plk-card-sub{font-size:var(--text-xs); color:var(--fg-tertiary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+/* The rating given, in a small see-through circle in the cover's corner (István 2027-01-02), where the progress bar was. */
+.plk-score-dot{position:absolute; top:6px; right:6px; display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:30px; padding:0 6px; box-sizing:border-box; border-radius:var(--radius-pill); background:rgb(0 0 0 / .45); backdrop-filter:blur(4px); color:#fff; font-size:var(--text-xs); font-variant-numeric:tabular-nums; pointer-events:none;}
+.plk-score-dot .icon{width:16px; height:16px;}
 .plk-pill{position:absolute; top:6px; left:6px; max-width:calc(100% - 12px); padding:1px 8px; border-radius:var(--radius-pill); background:rgb(0 0 0 / .62); color:#fff; font-size:var(--text-2xs); font-weight:var(--font-weight-regular); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.plk-card-art > .plk-bar{position:absolute; left:6px; right:6px; bottom:6px; background:rgb(255 255 255 / .35);}
-.plk-bar{display:block; height:4px; border-radius:2px; background:var(--separator); overflow:hidden;}
-.plk-bar i{display:block; height:100%; border-radius:2px; background:var(--accent);}
 .plk-quick{position:absolute; right:6px; bottom:6px; display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; border-radius:50%; background:var(--accent); color:var(--fg-on-accent); box-shadow:0 2px 8px rgb(0 0 0 / .3); opacity:0; transition:opacity .15s;}
 .plk-card:hover .plk-quick, .plk-card:focus-visible .plk-quick, .plk-quick:focus-visible{opacity:1;}
 @media (hover:none){ .plk-quick{opacity:1;} }
@@ -120,7 +120,6 @@
 .plk-td-cover .plk-cover{width:24px;}
 .plk-td-cover .plk-cover-title{display:none;}
 .plk-td-progress{min-width:120px;}
-.plk-td-progress .plk-bar{display:block; position:static; width:80px; margin-bottom:2px;}
 .plk-td-progress small{font-size:var(--text-xs); color:var(--fg-tertiary);}
 
 /* The right panel: the page's own white, a thin left edge (rule F14) */
@@ -331,17 +330,24 @@ body.plk-playing .toast-stack{z-index:100;}
 .plk-kinds a{min-height:32px; padding-left:36px;}
 .plk-kinds a small{margin-left:auto; color:var(--fg-tertiary); font-size:var(--text-xs);}
 
-/* Home's Continue card (6a): a plain card (no blur, István 2026-12-23): the cover, the title, one big action; the next two beside. */
-.plk-hero{display:flex; align-items:center; gap:var(--space-5); margin-bottom:var(--space-2); padding:var(--space-5); border-radius:var(--radius-lg, 14px); background:var(--bg-secondary, var(--surface-1)); border:1px solid var(--separator);}
+/* The card in hand (István 2027-01-02, pick C): the cover blurred and darkened behind it, white text, round buttons lined up. */
+.plk-hero{position:relative; overflow:hidden; isolation:isolate; display:flex; align-items:center; gap:var(--space-5); margin-bottom:var(--space-3); padding:var(--space-5); border-radius:var(--radius-lg, 14px); background:#1c1c1c; color:#fff; cursor:pointer;}
+.plk-hero-bg{position:absolute; inset:-48px; z-index:-2; filter:blur(32px) saturate(1.2); opacity:.9; pointer-events:none;}
+.plk-hero-bg .plk-cover{display:block; width:100%; height:100%; aspect-ratio:auto; border-radius:0;}
+.plk-hero-bg img{width:100%; height:100%; object-fit:cover;}
+.plk-hero-bg .plk-cover-title{display:none;}
+.plk-hero::after{content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg, rgb(0 0 0 / .58), rgb(0 0 0 / .3)); pointer-events:none;}
+.plk-hero-main{flex:1; min-width:0; display:flex; align-items:center; gap:var(--space-5); padding-right:var(--space-3);}
 .plk-hero-cover{flex:none; width:120px; padding:0; border:0; background:none; cursor:pointer; border-radius:var(--radius-sm);}
 .plk-hero-text{flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;}
-.plk-hero-label{font-size:var(--text-xs); color:var(--fg-secondary);}
+.plk-hero-label, .plk-hero-sub{font-size:var(--text-sm); color:rgb(255 255 255 / .78);}
+.plk-hero-label{font-size:var(--text-xs);}
 .plk-hero-text h2{margin:0; font-size:var(--text-2xl, 26px); line-height:1.15; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.plk-hero-sub{color:var(--fg-secondary); font-size:var(--text-sm);}
-.plk-hero .plk-bar{max-width:320px;}
-.plk-hero-actions{display:flex; gap:var(--space-2); margin-top:var(--space-2);}
-.plk-hero-next{flex:0 1 300px; display:flex; flex-direction:column; gap:var(--space-2); min-width:0;}
-@media (max-width:900px){ .plk-hero{flex-wrap:wrap; padding:var(--space-4); gap:var(--space-4);} .plk-hero-cover{width:84px;} .plk-hero-next{flex:1 1 100%;} .plk-hero-text h2{font-size:var(--text-xl, 20px);} }
+.plk-hero-next{flex:0 1 340px; display:flex; flex-direction:column; gap:var(--space-2); min-width:0;}
+.plk-hero .plk-cont{background:rgb(255 255 255 / .1); color:#fff;}
+.plk-hero .plk-cont:hover{background:rgb(255 255 255 / .18);}
+.plk-hero .plk-cont .plk-card-sub{color:rgb(255 255 255 / .75);}
+@media (max-width:900px){ .plk-hero{flex-direction:column; align-items:stretch; padding:var(--space-4); gap:var(--space-3);} .plk-hero-main{gap:var(--space-4);} .plk-hero-cover{width:84px;} .plk-hero-next{flex:none;} .plk-hero-text h2{font-size:var(--text-xl, 20px);} }
 
 /* An entry's page, Pineart's logic (István 2026-12-23): the cover large on the left with Read or Play under it; the title,
    one line of tracking (status, stars), the description, calm details and More like this on the right. No inputs on the page. */
@@ -351,11 +357,10 @@ body.plk-playing .toast-stack{z-index:100;}
 .plk-entry-left{flex:none; width:240px;}
 .plk-entry-left .plk-cover{aspect-ratio:auto;}
 .plk-entry-left > .plk-cover-btn{display:block; width:100%; padding:0; border:0; background:none; border-radius:var(--radius-md, 10px); cursor:pointer;}
-.plk-entry-way{display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3);}
+/* The way in is a quiet icon at the end of the tracking line (István 2027-01-02), no bar. */
+.plk-entry-way{display:inline-flex; align-items:center; gap:var(--space-1);}
 .plk-entry-way:empty{display:none;}
-.plk-entry-go{min-height:40px;}
-.plk-entry-way > .plk-note:empty{display:none;}
-.plk-entry-progress{display:flex; flex-direction:column; gap:4px; min-width:160px;}
+.plk-entry-far:empty{display:none;}
 .plk-entry-right{flex:1; min-width:0; max-width:760px; display:flex; flex-direction:column; gap:var(--space-4);}
 .plk-entry-lead{display:flex; flex-direction:column; gap:var(--space-4);}
 .plk-entry-titlebar{display:flex; align-items:flex-start; gap:var(--space-1);}
@@ -400,6 +405,12 @@ body.plk-playing .toast-stack{z-index:100;}
 .plk-facts dt:nth-last-of-type(1), .plk-facts dd:last-child{border-bottom:0;}
 .plk-facts .plk-row-chips{padding:0;}
 .plk-like-shelf{margin-top:var(--space-6);}
+/* Related starts folded (István 2027-01-02): its title opens it, the chevron turns. */
+.plk-like-shelf > summary{list-style:none; justify-content:flex-start; align-items:center; gap:var(--space-1); cursor:pointer; margin-bottom:0;}
+.plk-like-shelf > summary::-webkit-details-marker{display:none;}
+.plk-like-shelf > summary .icon{color:var(--fg-tertiary); transition:transform .15s;}
+.plk-like-shelf[open] > summary{margin-bottom:var(--space-2);}
+.plk-like-shelf[open] > summary .icon{transform:rotate(90deg);}
 /* A narrow page (István 2026-12-27): the cover beside the lead (title, tracking, the way in), as tall as it (fitCover sets
    its width); the description and all below run the full width under both. Narrow is the room the page has, not the window
    (2026-12-30): with the sidebar open a 900px window leaves the entry under 700px, where two columns squeezed the details. */
@@ -442,15 +453,7 @@ body.plk-playing .toast-stack{z-index:100;}
 .vi-row:hover .plk-rule-drop, .vi-row:focus-within .plk-rule-drop{opacity:.7;}
 .plk-rule-drop:hover, .plk-rule-drop:focus-visible{opacity:1;}
 @media (hover:none){.plk-rule-drop{display:none;}}
-.plk-kind-chip{display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border:1px solid var(--border); border-radius:999px; background:none; color:var(--fg-secondary); font:inherit; font-size:var(--text-sm); cursor:pointer;}
-.plk-kind-chip .icon{width:14px; height:14px;}
-.plk-kind-chip[aria-pressed="true"]{background:var(--selected-bg); border-color:var(--selected-ring); color:var(--fg-primary);}
-.plk-kind-chip[aria-pressed="true"] .icon{color:var(--accent);}
 @media (prefers-reduced-motion: reduce){.plk-status-head .icon{transition:none;}}
-/* Curotrack's Browse: the kinds, and for anime and manga the genres, as one wrapping row of toggles. */
-.plk-browse-kinds{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 var(--space-4);}
-.plk-browse-kinds.is-genres{margin-top:calc(-1 * var(--space-2));}
-.plk-browse-kinds .plk-kind-chip{padding:6px 12px;}
 /* Home's recent activity: calm rows, newest first. */
 .plk-activity{display:flex; flex-direction:column;}
 .plk-activity-row{display:flex; align-items:center; gap:var(--space-3); padding:6px 4px; border:0; border-radius:var(--radius-sm); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer;}
@@ -469,9 +472,6 @@ body.plk-playing .toast-stack{z-index:100;}
 .plk-stat-fig{display:flex; flex-direction:column;}
 .plk-stat-fig strong{font-size:var(--text-xl, 1.5rem); font-weight:var(--font-weight-regular); color:var(--fg-primary); line-height:1.1;}
 .plk-stat-fig small{color:var(--fg-tertiary); font-size:var(--text-xs);}
-.plk-stat-bar{display:flex; height:4px; border-radius:2px; background:var(--separator); overflow:hidden;}
-.plk-stat-bar > span{display:block; height:100%; background:var(--accent);}
-.plk-stat-bar > span.is-going{background:color-mix(in srgb, var(--accent) 40%, transparent);}
 .plk-genre-pills{display:flex; flex-wrap:wrap; gap:var(--space-4); margin:0 0 var(--space-3);}
 .plk-genre-pill{display:flex; flex-direction:column; align-items:center; gap:4px;}
 .plk-genre-pill small{color:var(--fg-tertiary); font-size:var(--text-xs);}

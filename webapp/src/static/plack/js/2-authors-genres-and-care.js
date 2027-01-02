@@ -674,7 +674,7 @@
   let panelHeading = null;
   // A webcomic still coming out is followed in Feeds and read there, page under page (István 2026-12-31): the entry its feed is
   // listed under gets a way to its next episode (plugins/curocast/comics.py). The episodes stay in Feeds, as a podcast's do.
-  async function feedWay(item, way, first) {
+  async function feedWay(item, way) {
     if (document.body.dataset.feeds !== "on") return;
     let found;
     try {
@@ -684,16 +684,13 @@
     } catch (e) { return; }
     const ep = found.next || found.newest;
     if (!ep || !way.isConnected) return;
-    const label = found.next ? t("Read %(title)s", { title: ep.title || t("the next episode") }) : t("Read the newest episode");
-    const go = h("a", { class: "btn" + (first ? " primary" : "") + " plk-entry-go", href: "/curocast#/read/" + encodeURIComponent(ep.uid) }, icon("scroll-text"), label);
-    const note = found.unread > 1 ? h("span", { class: "plk-card-sub" }, tn("%(num)s episode not read in Feeds", "%(num)s episodes not read in Feeds", found.unread)) : null;
-    const empty = way.querySelector(".plk-note");
-    if (empty) empty.replaceWith(go); else way.prepend(go);
-    if (note) go.after(note);
+    const label = [found.next ? t("Read %(title)s", { title: ep.title || t("the next episode") }) : t("Read the newest episode"),
+      found.unread > 1 ? tn("%(num)s episode not read in Feeds", "%(num)s episodes not read in Feeds", found.unread) : ""].filter(Boolean).join(" · ");
+    way.append(h("a", { class: "icon-btn plk-entry-go", href: "/curocast#/read/" + encodeURIComponent(ep.uid), title: label, "aria-label": label }, icon("scroll-text")));
   }
   // The two halves of one book point at each other (TR-4): an entry cited in Scholar links to its source, whose window opens the
   // entry. Nothing is made here; an entry nobody cited shows nothing.
-  async function sourceLink(item, facts, group) {
+  async function sourceLink(item, facts, group, link) {
     if (document.body.dataset.sources !== "on") return;
     let ref = "";
     try {
@@ -701,7 +698,10 @@
       if (r.ok) ref = (await r.json()).ref || "";
     } catch (e) { return; }
     if (!ref || !facts.isConnected) return;
-    facts.append(group(t("Scholar"), [[t("Source"), h("a", { href: "/notebook/sources?open=" + encodeURIComponent(ref) }, t("Open in Sources"))]]));
+    // One row, so it joins the Details card instead of a heading of its own (István 2027-01-02, one hierarchy).
+    const dt = h("dt", {}, t("Source")), dd = h("dd", {}, h("a", { href: "/notebook/sources?open=" + encodeURIComponent(ref) }, t("Open in Sources")));
+    const list = facts.querySelector(".plk-facts");
+    if (list) list.append(dt, dd); else facts.append(group(t("Details"), [[t("Source"), dd.firstChild]]));
   }
   // An entry's page, Pineart's logic (István 2026-12-23): the cover large on the left with the way to read or watch under
   // it; on the right the title, one line of tracking (status and the stars, a click changes them), the description, calm
@@ -717,11 +717,14 @@
     const coverBtn = h("button", { type: "button", class: "plk-cover-btn", title: t("Change the cover"), "aria-label": t("Change the cover"), onclick: (e) => coverMenu(e.currentTarget, item) }, cover(item, 0));
     const menuBtn = h("button", { type: "button", class: "icon-btn", title: t("More"), "aria-label": t("More"), "aria-haspopup": "menu", onclick: (e) => moreMenu(e.currentTarget, item) }, icon("more"));
     const editBtn = h("button", { type: "button", class: "icon-btn", title: t("Edit details"), "aria-label": t("Edit details"), onclick: () => detailsWindow(uid) }, icon("pencil"));
-    // The way in: Read or Play under the cover, with how far it got; a book without a file says so.
-    const way = h("div", { class: "plk-entry-way" },
-      a ? h("button", { type: "button", class: "btn primary plk-entry-go", onclick: a.run }, icon(a.icon), a.label) : null,
-      p ? h("div", { class: "plk-entry-progress" }, (item.unit && item.unit !== "none" && !SHOWS.has(item.type)) ? null : h("span", { class: "plk-card-sub" }, p.text), bar(p.value)) : null);  // the count pill says it once
-    if (["manga", "comic"].includes(item.type)) feedWay(item, way, !a);
+    // The way in (István 2027-01-02): a quiet icon at the end of the tracking line, no progress bar; how far it got is in its tooltip.
+    const goLabel = a ? [a.label, p ? p.text : ""].filter(Boolean).join(" · ") : "";
+    const way = h("span", { class: "plk-entry-way" },
+      a ? h("button", { type: "button", class: "icon-btn plk-entry-go", title: goLabel, "aria-label": goLabel, onclick: a.run }, icon(a.icon)) : null);
+    // + (one more by hand) stands beside it, next to Edit details and ⋯ (István 2027-01-02).
+    const plusBox = h("span", { class: "plk-entry-way" });
+    const farBox = h("span", { class: "plk-card-sub plk-entry-far" }, a && p ? p.text : "");
+    if (["manga", "comic"].includes(item.type)) feedWay(item, way);
     panelHeading = h("h1", {}, item.title);
     const statusBtn = h("button", { type: "button", class: "plk-status-pill" + (item.status ? "" : " is-empty"), "aria-haspopup": "menu", onclick: (e) => statusMenu(e.currentTarget, item) },
       h("span", {}, item.status ? word(item, item.status) : t("Add to tracking")), icon("chevron-down"));
@@ -741,8 +744,8 @@
         h("div", { class: "plk-entry-left" }, coverBtn),
         h("div", { class: "plk-entry-right" },
           h("div", { class: "plk-entry-lead" },
-            h("div", { class: "plk-entry-titlebar" }, h("div", { class: "plk-entry-heading" }, panelHeading, subtitle, h("span", { class: "plk-entry-byline" }, byline)), editBtn, menuBtn),
-            h("div", { class: "plk-entry-track" }, statusBtn, starsBox, countBox), way),
+            h("div", { class: "plk-entry-titlebar" }, h("div", { class: "plk-entry-heading" }, panelHeading, subtitle, h("span", { class: "plk-entry-byline" }, byline)), plusBox, way, editBtn, menuBtn),
+            h("div", { class: "plk-entry-track" }, statusBtn, starsBox, countBox, farBox)),
           text, genresLine, formatLine, facts, more)),
       like);
     if (fresh) window.scrollTo(0, 0);
@@ -765,14 +768,20 @@
     // are; + adds one. A show tracked by season counts in its seasons' table instead, and a film counts nothing.
     const paintCount = () => {
       const bySeason = (detail.seasons || []).some((x) => x.kind !== "film");
-      if (!item.unit || item.unit === "none" || bySeason) { countBox.replaceChildren(); return; }
-      const label = item.progress || item.progress_total ? countText(item) : t("Add progress");
-      const pill = h("button", { type: "button", class: "plk-status-pill" + (item.progress || item.progress_total ? "" : " is-empty"), onclick: () => countWindow(item, paintAfter) },
-        h("span", {}, label), icon("chevron-down"));
+      // A book read in Curodesk's reader, or a show played from the server, is counted by Curodesk itself: no hand count
+      // (István 2027-01-02); how far it got stands beside its Read or Play icon.
+      const selfCounted = !!a && (item.readable || (item.screen && item.screen.count));
+      if (!item.unit || item.unit === "none" || bySeason || selfCounted) { countBox.replaceChildren(); plusBox.replaceChildren(); return; }
+      // Nothing counted yet shows no pill, only + (István 2027-01-02: what it doesn't have, doesn't show).
+      const counted = item.progress || item.progress_total;
+      const pill = counted ? h("button", { type: "button", class: "plk-status-pill", onclick: () => countWindow(item, paintAfter) },
+        h("span", {}, countText(item)), icon("chevron-down")) : null;
       const full = item.progress_total && item.progress >= item.progress_total;
-      const plus = full ? null : h("button", { type: "button", class: "icon-btn plk-count-plus", title: t("One more"), "aria-label": t("One more"),
+      const plusLabel = counted ? t("One more") : t("Add progress");
+      const plus = full ? null : h("button", { type: "button", class: "icon-btn plk-count-plus", title: plusLabel, "aria-label": plusLabel,
         onclick: async () => { try { paintAfter(await track(item, { progress: (item.progress || 0) + 1 })); } catch (e) { failed(); } } }, icon("plus"));
-      countBox.replaceChildren(pill, ...(plus ? [plus] : []));
+      countBox.replaceChildren(...[pill].filter(Boolean));
+      plusBox.replaceChildren(...[plus].filter(Boolean));
     };
     const paintAfter = (got) => {
       if (!got) return;
@@ -794,7 +803,7 @@
       } }, t("More"));
       text.replaceChildren(para, moreBtn);
       requestAnimationFrame(() => { moreBtn.hidden = para.scrollHeight <= para.clientHeight + 2; });
-    } else text.replaceChildren(h("p", { class: "plk-note" }, t("No description yet."), " ", h("button", { type: "button", class: "plk-quiet-link", onclick: () => detailsWindow(uid) }, t("Add one"))));
+    } else text.replaceChildren();  // no description, nothing shown: Edit details adds one
     // The details as Goodreads shows a book, in Curo's way (István 2026-12-23): the genres, one line of pages, files and
     // first publication, then the entry's details as calm rows; the tracking stays in the line under the title (István 2026-12-23). All of it is text.
     if (filled(detail.subtitle)) { subtitle.textContent = detail.subtitle; subtitle.hidden = false; }
@@ -1041,7 +1050,8 @@
       features: (i) => [...(i.series ? [["s:" + i.series, 8]] : []), ...(i.authors || []).map((a) => ["a:" + a, 4]), ...(i.tags || []).map((x) => ["t:" + x, 1])] });
     const scored = related.of(item, 12).map(([i]) => i);
     const row = h("div", { class: "plk-row" }, scored.map((i) => card(i)));
-    const section = h("section", { class: "plk-shelf plk-like-shelf", hidden: !scored.length }, h("div", { class: "plk-sec" }, h("h2", {}, t("Related"))), row);
+    // Folded until opened (István 2027-01-02); it shows only when it holds something.
+    const section = h("details", { class: "plk-shelf plk-like-shelf", hidden: !scored.length }, h("summary", { class: "plk-sec" }, icon("chevron-right"), h("h2", {}, t("Related"))), row);
     const kind = PART.find.includes(item.type) ? item.type : PART.find[0];
     const asks = [detail.series, (item.authors || [])[0]].filter(Boolean);
     if (scored.length >= 8 || !kind || !asks.length) return [section];
@@ -1397,6 +1407,12 @@
     // On the server (MG-9, Library's and Movies' Browse before): only what has its file here, to read or play.
     if ((page === "list" || page === "collection") && lib.items.some(onServer)) {
       groups.push(group(t("Where"), opt(t("Any"), !f.server, () => change({ server: "" })), opt(t("On the server"), !!f.server, () => change({ server: "1" }))));
+    }
+    // Browse's kind and genre (István 2027-01-02: the filters live in the search bar, not in rows on the page).
+    if (page === "search") {
+      const kind = FIND_KINDS.some(([k]) => k === f.find) ? f.find : "";
+      groups.push(group(t("Kind"), opt(t("Any"), !kind, () => change({ find: "", genre: "", year: "" })), ...FIND_KINDS.map(([k, n]) => opt(t(n), kind === k, () => change({ find: k, genre: "", year: "" })))));
+      if (kind === "anime" || kind === "manga") groups.push(group(t("Genre"), opt(t("Any"), !f.genre, () => change({ genre: "" })), ...browseGenres(kind).map((g) => opt(t(g), f.genre === g, () => change({ genre: g })))));
     }
     if (page === "list") {
       const have = counted("genres").map(([g]) => g);
