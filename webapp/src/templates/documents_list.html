@@ -1,3 +1,4 @@
+{% from "_rsb_button.html" import rsb_button with context %}
 {# Documents (texign/page.py; István 2026-12-18): a list like Notes. One row per document made in the designer (files in α > Documents):
    the kind's icon, the title (cut with dots when long; no subtitle, István 2026-12-18), the kind as its one pill, the day it changed. The right sidebar narrows it to Recent or a kind
    and starts a new one from your templates; a row opens the designer, + asks for a title first (documents_new_modal.html). #}
@@ -15,7 +16,7 @@
 {% call page_header_narrow("Notebook", "notebook", views=nb_tabs) %}
 {{ header_bar('/documents', 'Search documents', q, part='document', keep={'view': view, 'kind': kind}) }}
 <a class="icon-btn" data-header-fold href="/settings/pdf-engine/documents" title="{{ _("Document defaults") }}" aria-label="{{ _("Document defaults") }}">{{ icon('settings', 'icon-sm') }}</a>
-<button type="button" class="icon-btn header-rsb-btn" data-header-fold data-rsb-toggle="notebook" title="{{ _("Hide the sidebar") }}" aria-label="{{ _("Hide the sidebar") }}" aria-pressed="true">{{ icon('panel-right', 'icon-sm') }}</button>
+{{ rsb_button('notebook') }}
 {% endcall %}
 <div class="nbp nbp-one nbp-with-tree">
     <div class="nbp-side cd-side">

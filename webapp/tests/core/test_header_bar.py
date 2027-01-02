@@ -101,7 +101,7 @@ def test_academic_keeps_its_courses_in_a_right_side_panel_that_folds_away():
     its header button opens it over the week then."""
     page = _template("study_page.html")
     assert 'class="uni-rail cd-side"' in page and 'data-rsb-handle="academic"' in page
-    assert 'data-rsb-toggle="academic" data-rsb-overlay' in page and "right_sidebar.js" in page
+    assert "rsb_button('academic', overlay=true)" in page and "right_sidebar.js" in page  # the shared bar button (_rsb_button.html)
     assert page.index('_university_timetable.html') < page.index('class="uni-rail cd-side"')  # the week first, the panel on the right
     script = (TEMPLATES_DIR.parent / "static" / "right_sidebar.js").read_text(encoding="utf-8")
     assert "data-rsb-overlay" in script and "data-rsb-open" in script

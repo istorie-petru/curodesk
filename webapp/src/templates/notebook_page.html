@@ -1,3 +1,4 @@
+{% from "_rsb_button.html" import rsb_button with context %}
 {# The Notebook's own page (notebook_page.py): the views as header tabs, spaces and tags in the Filters panel, the notes of the chosen one below.
    A note opens over the page in the note window (notebook_window.html), which links to its full page. #}
 {# + makes a note at once and opens it in the note window here (István 2026-12-22: "creating notes more fast"), in the space or
@@ -35,7 +36,7 @@
     {# The journal's This week is a header tool, not a button in the body (NB-1, M13). #}
     {% if view == 'journal' and not space %}<form method="post" action="/notebook/journal/week" class="form-inline"><input type="hidden" name="week" value="{{ current_week }}"><button type="submit" class="icon-btn" title="{{ _("This week") }}" aria-label="{{ _("This week") }}">{{ icon('calendar-plus', 'icon-sm') }}</button></form>{% endif %}
     <a href="/notebook/find" data-modal data-header-fold class="icon-btn" title="{{ _("Search contents") }}" aria-label="{{ _("Search contents") }}">{{ icon('text-search', 'icon-sm') }}</a>
-    <button type="button" class="icon-btn header-rsb-btn" data-header-fold data-rsb-toggle="notebook" title="{{ _("Hide the sidebar") }}" aria-label="{{ _("Hide the sidebar") }}" aria-pressed="true">{{ icon('panel-right', 'icon-sm') }}</button>
+    {{ rsb_button('notebook') }}
 {% endcall %}
 <div class="nbp nbp-one nbp-with-tree">
     {# The folder tree at the right (István 2026-12-12): the note views, then every space with its tags. #}

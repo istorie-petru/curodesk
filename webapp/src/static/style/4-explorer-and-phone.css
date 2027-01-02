@@ -245,7 +245,6 @@ main.explorer-page > .explorer{flex:1 1 auto; min-height:0; grid-template-rows:m
 .explorer-view-switch{color:var(--fg-primary); text-decoration:none; border-radius:var(--radius-sm); padding:6px var(--space-2);}
 .explorer-view-switch:hover{background:var(--row-hover); text-decoration:none;}
 .explorer-view-switch.active .explorer-view-state{color:var(--accent);}
-.explorer-rsb-row{width:100%; border:0; background:none; font:inherit; cursor:pointer; text-align:start;}  /* the sidebar's toggle, a row of the View menu (FR-3) */
 .explorer-view-panel .explorer-filters{display:flex; flex-wrap:wrap; gap:var(--space-2);}
 .explorer-selection{position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2); margin-bottom:var(--space-2);
   background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:var(--elevation-1);}

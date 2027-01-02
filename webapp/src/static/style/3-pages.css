@@ -1210,8 +1210,9 @@ a.wcard-row:hover{text-decoration:none; color:var(--fg-primary);}
 .uni-home > :first-child{margin:var(--space-3) var(--space-5, 24px) var(--page-inset, 24px) 0 !important; min-width:0;}
 html[data-rsb-hidden] .uni-home{grid-template-columns:minmax(0, 1fr) 0px;}
 html[data-rsb-hidden] .uni-home > .uni-rail{display:none;}
+/* Its first label starts as far under the header bar as the Calendar's and the Explorer's first lines (István 2027-01-02). */
 .uni-rail{position:relative; display:flex; flex-direction:column; gap:var(--space-4); min-height:0; min-width:0; overflow-y:auto;
-  padding:var(--space-4) var(--space-4) var(--space-5, 24px);}
+  padding:var(--space-5, 24px) var(--space-4) var(--space-5, 24px);}
 @media (max-width:1179px){
   .uni-home, html[data-rsb-hidden] .uni-home{grid-template-columns:minmax(0, 1fr);}
   .uni-home > .uni-rail, html[data-rsb-hidden] .uni-home > .uni-rail{display:flex; position:fixed; top:56px; right:0; bottom:0; z-index:40;
@@ -1229,7 +1230,7 @@ html[data-rsb-hidden] .uni-home > .uni-rail{display:none;}
     margin:calc(-1 * var(--space-3, 12px)) calc(-1 * var(--page-inset, 24px)) calc(-1 * var(--page-inset, 24px)) 0;
     transition:grid-template-columns var(--dur-panel, 200ms) var(--ease-panel, ease);}
   .cal-home > .calendar-viewport{margin:var(--space-3) var(--space-5, 24px) var(--page-inset, 24px) 0 !important; min-width:0; min-height:0;}
-  html[data-rsb-hidden] .cal-home{grid-template-columns:minmax(0, 1fr) 0px;}
+  html[data-rsb-hidden] main.main-calendar > .project-calendar-layout.cal-home{grid-template-columns:minmax(0, 1fr) 0px;}  /* as specific as the rule above, or the grid kept an empty 420px column */
   .cal-home > .cal-rail, html[data-notebook-sidebar-collapsed] .cal-home > .cal-rail{position:relative; inset:auto; z-index:auto; width:auto; height:auto;
     display:flex; flex-direction:column; gap:var(--space-4); min-height:0; min-width:0; overflow-y:auto; padding:var(--space-4) var(--space-4) var(--space-5, 24px);}
   html[data-rsb-hidden] .cal-home > .cal-rail{display:none;}

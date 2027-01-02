@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_rsb_button.html" import rsb_button with context %}
 {% from "_page_header_narrow.html" import page_header_narrow with context %}
 {% from "_header_bar.html" import header_bar %}
 {% from "_empty_state.html" import empty_state %}
@@ -8,7 +9,7 @@
 {% block content %}
 {% call page_header_narrow(name, label.icon or 'graduation-cap', icon_color=label.color, views=views) %}
 {{ header_bar() }}
-{% if semester %}<button type="button" class="icon-btn header-rsb-btn" data-header-fold data-rsb-toggle="academic" data-rsb-overlay title="{{ _("Hide the sidebar") }}" aria-label="{{ _("Hide the sidebar") }}" aria-pressed="true">{{ icon('panel-right', 'icon-sm') }}</button>{% endif %}
+{% if semester %}{{ rsb_button('academic', overlay=true) }}{% endif %}
 {% endcall %}
 {% include "_flash.html" %}
 {% if not semester %}

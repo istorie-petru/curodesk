@@ -1,3 +1,4 @@
+{% from "_rsb_button.html" import rsb_button with context %}
 {# The header's add button is the folder's own: it opens the window of the first thing this folder takes (a file folder's window has the others as tabs), none where nothing can be added. #}
 {% set _ctx = context_new %}
 {% if not folder and not space and not tag and not kind %}{% set page_add_hidden = true %}
@@ -65,6 +66,7 @@
         </div>
         {% endif %}
         {% set _active_filters = (types|length) + (statuses|length) + (authors|length) + (sources|length) + (ctags|length) + (missing|length) %}
+        {{ rsb_button('explorer') }}
         <div class="explorer-view-menu">
             <button type="button" class="icon-btn explorer-view-trigger" data-explorer-view aria-haspopup="true" aria-expanded="false" title="{{ _("View and sort") if _station else _("View, sort and filters") }}" aria-label="{{ _("View and sort") if _station else _("View, sort and filters") }}">{{ icon('filter', 'icon-sm') }}{% if _active_filters %}<span class="explorer-view-badge">{{ _active_filters }}</span>{% endif %}</button>
             <div class="explorer-view-panel" id="explorer-view-panel" hidden>
@@ -94,7 +96,6 @@
                     <button type="submit" name="how" value="everywhere" class="btn btn-ghost btn-sm btn-keep-label" title="{{ _("Use this view and sort for every folder") }}">{{ _("Use everywhere") }}</button>
                     {% if view_own %}<button type="submit" name="how" value="follow" class="btn btn-ghost btn-sm btn-keep-label" title="{{ _("Show this folder as every folder shows") }}">{{ _("Use the default") }}</button>{% endif %}
                 </form>
-                <button type="button" class="explorer-view-row explorer-view-switch explorer-rsb-row" data-rsb-toggle="explorer" title="{{ _("Hide the sidebar") }}" aria-pressed="true">{{ icon('panel-right', 'icon-sm') }}<span class="rsb-label">{{ _("Hide the sidebar") }}</span></button>
                 <div class="explorer-view-row"><span class="explorer-view-label">{{ _("Size") }}</span><span class="spacer"></span>
                     <div class="segmented" role="group" aria-label="{{ _("Item size") }}">
                         {% for k, label in [('s', 'Small'), ('m', 'Medium'), ('l', 'Large')] %}<button type="button" class="seg-btn" data-explorer-size="{{ k }}">{{ label|tr }}</button>{% endfor %}

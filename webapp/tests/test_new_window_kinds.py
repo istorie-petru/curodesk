@@ -105,12 +105,16 @@ def test_the_upload_tab_closes_its_window_and_sends_the_chosen_files(tmp_path):
 
 
 
-def test_the_right_panel_toggle_is_kept_in_the_filters_not_the_bar(app_client):
-    """FR-3 (István 2027-01-02: "Move it into Filters"): the right panel's toggle is folded into the header's Filters panel (Notes here;
-    Documents, Calendar and Academic the same), and is a row of the View menu in the Explorer, which has its own bar."""
-    toggles = re.findall(r'<button[^>]*header-rsb-btn[^>]*>', app_client.get("/notebook").text)
-    assert toggles and all("data-header-fold" in b for b in toggles)
+def test_every_right_sidebar_has_its_button_in_the_header_bar(app_client):
+    """István 2027-01-02: "All right sides / sidebars should have a button in the header to easily change their view state". Every page
+    with a right sidebar carries the one shared button (_rsb_button.html) in the bar, never folded into Filters (data-header-fold) or a
+    menu; this reverses FR-3's fold for that button."""
+    for page, key in (("/notebook", "notebook"), ("/notebook/documents", "notebook"), ("/calendar/week", "calendar"),
+                      ("/calendar/plan", "calendar"), ("/calendar/fourweek", "calendar"),
+                      ("/explorer?folder=files:Collections/Notes", "explorer")):
+        toggles = re.findall(r'<button[^>]*data-rsb-toggle[^>]*>', app_client.get(page).text)
+        assert toggles, page
+        assert all("header-rsb-btn" in b and "data-header-fold" not in b and f'data-rsb-toggle="{key}"' in b for b in toggles), page
     explorer = app_client.get("/explorer?folder=files:Collections/Notes").text
     menu = re.search(r'id="explorer-view-panel".*?<div class="explorer-view-row"><span class="explorer-view-label">Size', explorer, re.S)
-    assert menu and 'data-rsb-toggle="explorer"' in menu.group(0)
-    assert "header-rsb-btn" not in explorer
+    assert menu and "data-rsb-toggle" not in menu.group(0)
