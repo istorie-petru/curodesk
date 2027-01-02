@@ -989,7 +989,7 @@
         onSelect: () => saveDefaults({ look: doc.look || {}, kind: kindOf() }, t("New documents of this kind start like this one.")) },
       { label: t(OWN[kindOf()]), icon: "rotate-ccw",
         onSelect: () => saveDefaults({ reset: true, kind: kindOf() }, t("Back to Texign's own defaults.")) },
-      { label: t("Defaults in Settings"), icon: "settings", onSelect: () => { location.href = "/settings/pdf-engine/documents"; } },
+      { label: t("Defaults in Settings"), icon: "settings", onSelect: () => { location.href = "/settings/pdf-engine"; } },
     ]);
   }
   $("[data-dd-pages]").addEventListener("click", (e) => { if (!e.target.closest("[data-part]")) showDocument(); });
@@ -1929,14 +1929,34 @@
   function themeTiles(onPick) {
     const box = el("div", "dd-themes"), now = styleOf().replace(/-print$/, "");
     box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", t("Look"));
+    // Your looks (Settings > TeX engine > Looks, 2027-01-02) follow Texign's own: a built-in look with your colours, font and spacing.
+    const d = doc.design || {}, mine = (choices.my_looks || []).find((x) => x.uid === d.theme);
+    const tile = (uid, name, face, on, pick) => {
+      const b = el("button", "dd-theme" + (on ? " is-on" : "") + " is-" + (face || "sans") + " is-" + uid);
+      b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", on ? "true" : "false");
+      const sample = el("span", "dd-theme-sample"); sample.append(el("span", "dd-theme-aa", "Aa"), el("span", "dd-theme-bar"));
+      b.append(sample, el("span", "dd-theme-name", name));
+      b.addEventListener("click", () => { if (!on) pick(); });
+      box.append(b);
+      return b;
+    };
     (choices.themes_look || []).forEach((th) => {
       const st = (choices.styles || []).find((x) => x.uid === th.uid) || {};
-      const b = el("button", "dd-theme" + (th.uid === now ? " is-on" : "") + " is-" + (st.face || "sans") + " is-" + th.uid);
-      b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", th.uid === now ? "true" : "false");
-      const sample = el("span", "dd-theme-sample"); sample.append(el("span", "dd-theme-aa", "Aa"), el("span", "dd-theme-bar"));
-      b.append(sample, el("span", "dd-theme-name", th.name));
-      b.addEventListener("click", () => { if (th.uid !== now) onPick(th.uid + (styleOf().endsWith("-print") ? "-print" : "")); });
-      box.append(b);
+      tile(th.uid, th.name, st.face, th.uid === now && !mine, () => {
+        if (mine) d.theme = (choices.design_defaults || {}).theme && !(choices.my_looks || []).some((x) => x.uid === choices.design_defaults.theme) ? choices.design_defaults.theme : "texign";
+        onPick(th.uid + (styleOf().endsWith("-print") ? "-print" : ""));
+      });
+    });
+    (choices.my_looks || []).forEach((lk) => {
+      const st = (choices.styles || []).find((x) => x.uid === lk.style) || {};
+      const b = tile(lk.style, lk.name, st.face, !!mine && mine.uid === lk.uid, () => {
+        d.theme = lk.uid;
+        if (lk.font) doc.look.font = lk.font;
+        if (lk.density) doc.look.density = lk.density;
+        onPick(lk.style + (styleOf().endsWith("-print") ? "-print" : ""));
+      });
+      b.classList.add("is-mine");
+      b.style.setProperty("--dd-mine", lk.accent);
     });
     return box;
   }

@@ -768,5 +768,16 @@
  "Make it": "Creează",
  "This theme": "Această temă",
  "You": "Tu",
- "Where to reach you": "Unde poți fi găsit"
+ "Where to reach you": "Unde poți fi găsit",
+ "As each kind": "Ca fiecare fel",
+ "Diplomas and programmes: framed, centred, gold": "Diplome și programe: încadrat, centrat, auriu",
+ "Letters": "Litere",
+ "Looks": "Aspecte",
+ "Posters and slides that shout: heavy type, red and yellow": "Afișe și prezentări care strigă: litere groase, roșu și galben",
+ "Sans serif": "Fără serife",
+ "Serif": "Cu serife",
+ "Serif, a title page, dot leaders, sources apart": "Cu serife, o pagină de titlu, puncte de conducere, sursele separat",
+ "Texign's own: sans serif, numbered headings, a bar beside boxes": "Al lui Texign: fără serife, titluri numerotate, o bară lângă casete",
+ "Worksheets: a band behind the title, big numbers": "Fișe de lucru: o bandă în spatele titlului, numere mari",
+ "Yours, from %(a)s": "Al tău, din %(a)s"
 }

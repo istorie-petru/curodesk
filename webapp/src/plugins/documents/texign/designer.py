@@ -231,6 +231,14 @@ def face_colors(doc: dict) -> dict | None:
     return FACES[style_of(doc).removesuffix("-print")][face_of(doc)]
 
 
+def face_over(doc: dict, palette: dict | None) -> dict:
+    """The face's colours laid over the colour theme. On paper a look of the user's keeps its own colours (István 2027-01-02: a copy
+    of Ceremony or Bold with other colours must print in them); a Screen face always brings its own page."""
+    if palette and face_of(doc) == "print":
+        return {}
+    return face_colors(doc) or {}
+
+
 def printed_parts(doc: dict) -> dict:
     """The document as it prints: parts its kind does not have are kept in the file but left out (a removed part prints its line)."""
     allowed = KIND_PARTS[kind_of_doc(doc)] + REMOVED_PARTS
@@ -507,6 +515,36 @@ def save_default_look(conn: sqlite3.Connection, look: dict, kind: str = "") -> N
 
 def reset_default_look(conn: sqlite3.Connection, kind: str) -> None:
     db.set_app_meta(conn, f"{LOOK_KEY}_{kind}", "")
+    db.set_app_meta(conn, f"{COLOURS_KEY}_{kind}", "")
+
+
+COLOURS_KEY = "documents_colours"  # a kind that starts as one of the user's looks (2027-01-02): that look's colours, per kind
+
+
+def kind_colours(conn: sqlite3.Connection, kind: str) -> str:
+    """The user's look a kind starts as (its colour theme), "" when the kind follows the colours of Settings."""
+    key = db.get_app_meta(conn, f"{COLOURS_KEY}_{kind}") or ""
+    return key if key in themes.custom(conn) else ""
+
+
+def start_kind_as(conn: sqlite3.Connection, kind: str, look: str) -> None:
+    """Start as (Settings > TeX engine > Start): a kind starts as a built-in look (a STYLES key) or one of the user's, whose
+    built-in look, font and spacing go into the kind's saved look and its colours into the kind's colour theme."""
+    saved = kind_default(conn, kind)
+    if look in themes.custom(conn):
+        mine = themes.look_of(conn, look)
+        saved["style"] = mine["style"] if mine["style"] in STYLES else "texign"
+        if mine["font"] in FONTS:
+            saved["font"] = mine["font"]
+        if mine["density"] in DENSITY:
+            saved["density"] = mine["density"]
+        db.set_app_meta(conn, f"{COLOURS_KEY}_{kind}", look)
+    elif look in STYLES and not STYLES[look].get("print"):
+        saved["style"] = look
+        db.set_app_meta(conn, f"{COLOURS_KEY}_{kind}", "")
+    else:
+        raise DocumentError(f"There is no look {look}")
+    save_default_look(conn, saved, kind)
 
 
 def defaults_table(conn: sqlite3.Connection) -> dict:
@@ -801,6 +839,7 @@ def blank(conn: sqlite3.Connection, title: str, template: str = "article", kind:
     chosen = settings.get(conn)
     design = {k: chosen[k] for k in DESIGN if k in chosen}
     design["doc_class"] = KIND_SETUP[kind]["doc_class"]
+    design["theme"] = kind_colours(conn, kind) or design.get("theme", themes.PLAIN)
     design["cover"] = "modern" if "cover" in kinds else "none"
     look = default_look(conn, kind)
     if template in TEMPLATE_STYLE and not kind_default(conn, kind).get("style"):
@@ -1216,11 +1255,25 @@ def picture_choices(conn: sqlite3.Connection) -> list[dict]:
     return pictures
 
 
+def my_looks(conn: sqlite3.Connection) -> list[dict]:
+    """The user's looks (Settings > TeX engine > Looks): each a built-in look with its own colours, font and spacing."""
+    out = []
+    for t in themes.listing(conn):
+        if t["built_in"]:
+            continue
+        look = themes.look_of(conn, t["key"])
+        out.append({"uid": t["key"], "name": t["name"], "style": look["style"] if look["style"] in STYLES else "texign",
+                    "font": look["font"] if look["font"] in FONTS else "", "density": look["density"] if look["density"] in DENSITY else "",
+                    "accent": t["colors"]["accent"]})
+    return out
+
+
 def choices(conn: sqlite3.Connection) -> dict:
     """What the pickers offer: notes, tags and Markdown files; pictures in α and Pictures; the themes."""
     pictures = picture_choices(conn)
     return {"sources": sources.choices(conn, []), "pictures": pictures,
             "themes": [{"uid": t["key"], "name": t["name"], "colors": t["colors"]} for t in themes.listing(conn)],
+            "my_looks": my_looks(conn),
             "modules": [{"type": k, "label": v[0], "icon": v[1], "about": v[2], "kinds": list(KINDS) if k == "notes" else [x for x, offered in KIND_PARTS.items() if k in offered]}
                         for k, v in MODULES.items() if k not in OLD_PARTS + REMOVED_PARTS and (k not in TEACHING_ONLY or bank_on())],
             "qtypes": [{"uid": k, "name": i18n.gettext(v)} for k, v in questions.QTYPES.items()],
@@ -1360,7 +1413,7 @@ def latex(conn: sqlite3.Connection, doc: dict, variant: str = "", exam=None, eve
             head.append(line)
     palette = themes.palette(conn, d["theme"])
     look = doc.get("look") or clean_look({})
-    faced = face_colors(doc) or {}  # the theme's Print or Screen face sets its own colours over the colour theme
+    faced = face_over(doc, palette)  # the theme's Print or Screen face sets its own colours over the colour theme
     head[1:1] = [rf"\definecolor{{{name}}}{{HTML}}{{{value.lstrip('#').upper()}}}" for name, value in {**(palette or {}), **faced}.items()]
     head += style_latex(doc, look)
     head += look_latex(look, doc, list(themes.TOKENS))
