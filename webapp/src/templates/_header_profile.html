@@ -1,5 +1,5 @@
 {# The profile picture at the far right of every page's header bar (style.css, .header-profile), with a border. A click opens a menu:
-   the same everywhere: Settings, Logs, Backups, Welcome, then Curo and every web app, and Sign out when someone is signed in. A <cd-menu> (ui/kit/menu.js) whose trigger is the picture. Needs `_hp` from deps.profile_info.
+   the same everywhere: Settings, Logs, Backups, Welcome (only until the install is set up: `_hp.welcome`, demo_data.set_up), then Curo and every web app, and Sign out when someone is signed in. A <cd-menu> (ui/kit/menu.js) whose trigger is the picture. Needs `_hp` from deps.profile_info.
    `profile_app` names the web app the menu is in (sound, plack); without it the menu is Curo's. #}
 {% include "_header_bell.html" %}
 <cd-menu class="header-profile" label="{{ _("Your menu") }}" panel-class="profile-menu">
@@ -14,7 +14,7 @@
            only difference being which app is marked (the one whose address this is; Curoread borrows Curotrack's page frame).
            An app's own settings sit at the foot of its own sidebar. #}
         {% set _app = (web_app_here(request) if request is defined else '') or profile_app|default('') %}
-        {% set _own = [('/settings', 'settings', 'Settings'), ('/settings/logs', 'file-text', 'Logs'), ('/settings/backups', 'database', 'Backups'), ('/welcome', 'sparkles', 'Welcome')] %}
+        {% set _own = [('/settings', 'settings', 'Settings'), ('/settings/logs', 'file-text', 'Logs'), ('/settings/backups', 'database', 'Backups')] + ([('/welcome', 'sparkles', 'Welcome')] if _hp.welcome is not defined or _hp.welcome else []) %}
         <div class="action-menu-section">
             {% for href, ic, label in _own %}<a class="action-menu-item" role="menuitem" href="{{ href }}">{{ icon(ic, 'icon-sm') }} {{ label|tr }}</a>{% endfor %}
         </div>
