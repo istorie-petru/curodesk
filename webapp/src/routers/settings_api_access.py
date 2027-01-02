@@ -86,6 +86,12 @@ def _used(at: str | None) -> str:
     return "Used " + ("today" if days <= 0 else "yesterday" if days == 1 else templates.env.filters["short_day"](at))
 
 
+def _last_used(at: str | None) -> str:
+    """The Last used cell of the Tools tables: "Today", "Yesterday", "27 Dec", or "Never"."""
+    used = _used(at)
+    return "Never" if not at else used.removeprefix("Used ").capitalize() if used in ("Used today", "Used yesterday") else used.removeprefix("Used ")
+
+
 def _phone_rows(apps: list[dict]) -> tuple[list[dict], list[dict]]:
     """The Phone apps window (István 2026-12-29 rework): one row per app with a short status, each extra phone as a row of its
     own under it, and the apps that are no longer made in a card of their own. What a token may do shows only when it was
@@ -146,7 +152,7 @@ def tool_rows(conn) -> tuple[list[dict], list[dict]]:
         key, computer = t["app"], computers.get(t["uid"])
         name = computer["name"] if computer else access_tokens.label(key) if key else t["client_name"] or t["name"]
         kind = "Computer" if computer else "Phone app" if key else "MCP" if t["kind"] == "oauth" else "Token"
-        row = t | {"label": name, "kind_name": kind, "used": _used(t["last_used_at"]),
+        row = t | {"label": name, "kind_name": kind, "used": _used(t["last_used_at"]), "last_used": _last_used(t["last_used_at"]),
                    "icon": "monitor" if computer else access_tokens.APPS[key]["icon"] if key else "plug" if t["kind"] == "oauth" else "key"}
         (own if computer or key else others).append(row)
     return own, others

@@ -6790,5 +6790,12 @@ a.sidebar-allday-head:hover{color:var(--fg-primary);}
 /* Settings > Tools: the filter and the sort above the connections (static/settings_list_tools.js). */
 .settings-list-tools{display:flex; align-items:center; gap:var(--space-2); margin:var(--space-4) 0 var(--space-2);}
 .settings-list-tools cd-search-field, .settings-list-tools .search-field{flex:1 1 auto; min-width:0;}
-.settings-list-tools [data-list-sort]{flex:none;}
 [data-list-none]{padding:var(--space-3) var(--space-4); margin:0;}
+.tools-table .th-sort{background:none; border:0; padding:0; font:inherit; color:inherit; cursor:pointer;}
+.tools-table th[aria-sort="ascending"] .th-sort::after{content:" \2191";}
+.tools-table th[aria-sort="descending"] .th-sort::after{content:" \2193";}
+.tools-table{table-layout:fixed; width:100%;}
+.entity-table.tools-table .col-name{width:28%; max-width:none;} .entity-table.tools-table th:nth-child(2){width:14%;} .entity-table.tools-table th:nth-child(4){width:16%;} .entity-table.tools-table th:nth-child(5){width:80px;}
+.tools-nowrap{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.tools-name{display:inline-flex; align-items:center; gap:var(--space-2);}
+.tools-name .icon{color:var(--accent);}

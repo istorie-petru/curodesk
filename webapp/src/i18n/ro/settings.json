@@ -722,5 +722,6 @@
   "%(num)s dosar se sincronizează",
   "%(num)s dosare se sincronizează",
   "%(num)s de dosare se sincronizează"
- ]
+ ],
+ "Access": "Acces"
 }
