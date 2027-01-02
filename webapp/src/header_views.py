@@ -85,9 +85,9 @@ def pdf_engine_group() -> dict:
     """Settings > PDF engine in views (István 2026-12-12); the Documents views only while Texign is on."""
     from . import modules
 
-    items = [("Engines", "/settings/pdf-engine")]
+    items = [("Start", "/settings/pdf-engine")]  # rebuilt around your defaults, looks and details (István 2027-01-02)
     if modules.is_enabled("texign"):
-        items += [("Documents", "/settings/pdf-engine/documents"), ("Themes", "/settings/pdf-engine/themes")]
+        items += [("Looks", "/settings/pdf-engine/looks"), ("My details", "/settings/pdf-engine/details")]
     items.append(("Builds", "/settings/pdf-engine/builds"))
     return {"name": "TeX engine", "icon": "file-cog", "items": items}
 

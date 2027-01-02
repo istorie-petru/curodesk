@@ -62,31 +62,6 @@ def build_rows(conn) -> list[dict]:
     return [_build_row(j) for j in jobs.recent(conn, 50)]
 
 
-def _context(conn, view: str, theme: str, q: str = "") -> dict:
-    q = (q or "").strip()
-    out = {"q": q, "view": view, "title": VIEWS[view][0], "view_icon": VIEWS[view][1], "ready": notebook_export.texign_ready(conn)}
-    if view == "recipes":
-        out["rows"] = [{"name": r["name"], "path": r["path"], "sub": " · ".join(p for p in (r["spec"].get("doc_class", "").capitalize(), _sources(r["spec"])) if p)}
-                       for r in library.recipes(conn) if _has(q, r["name"], _sources(r["spec"]))]
-    elif view == "themes":
-        listing = themes.listing(conn)
-        chosen = next((t for t in listing if t["key"] == theme), listing[0])
-        out["themes"] = [{**t, "on": t["key"] == chosen["key"], "href": f"{SETTINGS}/themes?theme={t['key']}",
-                          "swatches": [t["colors"][k] for k in ("accent", "ink", "rule", "example")]} for t in listing]
-        out["theme"] = {**chosen, "rows": [{"key": k, "label": COLOUR_LABELS[k], "value": chosen["colors"][k]} for k in themes.TOKENS]}
-        out["default_theme"] = settings.get(conn)["theme"]
-    elif view == "me":
-        stored = settings.front(conn)
-        pictures = [{"uid": "", "name": i18n.gettext("None")}] + designer.picture_choices(conn)
-        out["me"] = [{"key": k, "label": ME_LABELS.get(k, FRONT_LABELS[k]), "value": stored[k], "pictures": pictures if k in ("logo", "signature") else None}
-                     for k in settings.ME]
-    else:
-        stored = settings.front(conn)
-        out["front"] = [{"key": k, "label": FRONT_LABELS[k], "value": stored[k]} for k in settings.COVER]
-        out["cover_options"] = cover_rules.options(conn)
-    return out
-
-
 # The kinds' icons in the Documents list and the New window (István 2026-12-18: a list like Notes, the kind's icon instead of a picture).
 KIND_ICONS = {"worksheet": "pencil", "exam": "graduation-cap", "article": "file-text", "book": "book", "letter": "mail", "form": "clipboard",
               "poster": "megaphone", "plan": "calendar", "cv": "id-card", "slides": "monitor"}
@@ -375,33 +350,63 @@ def document_delete(path: str = Form(...), x_requested_with: str | None = Header
 
 @router.get("/{view}")
 def old_view(view: str):
-    """Builds, recipes, themes and cover details moved to Settings > PDF engine."""
+    """Builds, recipes, themes and cover details moved to Settings > TeX engine."""
     if view not in VIEWS and view != "builds":
         raise HTTPException(404, "Not found")
     return RedirectResponse(view_url(view), status_code=303)
 
 
-def view_url(view: str) -> str:
-    """Themes is a view of Settings > PDF engine; recipes and cover details live under its Documents view."""
-    return f"{SETTINGS}/themes" if view == "themes" else f"{SETTINGS}/builds" if view == "builds" else f"{SETTINGS}/documents/{view}"
+def view_url(view: str, look: str = "") -> str:
+    """Where each part of Settings > TeX engine lives since 2027-01-02: Start, Looks, My details and Builds."""
+    if view == "themes":
+        return f"{SETTINGS}/looks" + (f"?look={quote(look)}#look" if look else "")
+    if view in ("me", "cover"):
+        return f"{SETTINGS}/details"
+    return f"{SETTINGS}/builds" + ("#recipes" if view == "recipes" else "")
+
+
+@settings_router.get("/looks")
+def looks_page(request: Request, look: str = "", conn=Depends(get_db)):
+    return settings_page(request, conn, "looks", look=look)
+
+
+@settings_router.get("/details")
+def details_page(request: Request, conn=Depends(get_db)):
+    return settings_page(request, conn, "details")
 
 
 @settings_router.get("/themes")
-def themes_page(request: Request, theme: str = "", conn=Depends(get_db)):
-    return _settings_page("themes", request, theme, "", conn)
+def themes_page(theme: str = ""):
+    return RedirectResponse(view_url("themes", theme), status_code=303)
 
 
 @settings_router.get("/documents/{view}")
-def page(view: str, request: Request, theme: str = "", q: str = "", conn=Depends(get_db)):
+def page(view: str):
     if view not in VIEWS or view == "themes":
         raise HTTPException(404, "Not found")
-    return _settings_page(view, request, theme, q, conn)
+    return RedirectResponse(view_url(view), status_code=303)
 
 
-def _settings_page(view: str, request: Request, theme: str, q: str, conn):
-    return templates.TemplateResponse("settings_pdf_engine_view.html", {"request": request, "active_tab": "settings_pdf_engine",
-                                                                        "crumbs": [{"url": "/settings", "name": "Settings"}],
-                                                                        **_context(conn, view, theme, q)})
+SETTINGS_TITLES = {"start": i18n.N_("Start"), "looks": i18n.N_("Looks"), "details": i18n.N_("My details"), "builds": i18n.N_("Builds")}
+
+
+def settings_page(request: Request, conn, view: str, **picked):
+    """One view of Settings > TeX engine, its values from settings_view.py."""
+    from .... import settings_apps
+    from . import settings_view
+
+    values: dict = {}
+    if view == "start":
+        values = {"start": settings_view.start(conn, picked.get("kind", "")), "documents": settings_apps.documents(conn)}
+    elif view == "looks":
+        values = {"looks": settings_view.looks(conn, picked.get("look", ""))}
+    elif view == "details":
+        values = {"details": settings_view.details(conn)}
+    else:
+        values = {"builds": settings_view.builds(conn, notebook_export.texign_ready(conn), settings_apps.TEXIGN_INSTALL)}
+    return templates.TemplateResponse("settings_pdf_engine.html", {"request": request, "active_tab": "settings_pdf_engine",
+                                                                   "crumbs": [{"url": "/settings", "name": "Settings"}],
+                                                                   "view": view, "title": SETTINGS_TITLES[view], **values})
 
 
 def _fail(x_requested_with, back: str, message: str):
@@ -446,12 +451,38 @@ def delete_recipe(name: str, x_requested_with: str | None = Header(default=None)
 def new_theme(name: str = Form(...), base: str = Form(themes.PLAIN), x_requested_with: str | None = Header(default=None), conn=Depends(get_db)):
     name = name.strip().lower().replace(" ", "-")
     if name in themes.custom(conn) or name == themes.PLAIN:
-        return _fail(x_requested_with, f"{SETTINGS}/themes", f"There is already a theme called {name}")
+        return _fail(x_requested_with, view_url("themes"), f"There is already a look called {name}")
     try:
         themes.save(conn, name, {}, base)
     except themes.ThemeError as exc:
-        return _fail(x_requested_with, f"{SETTINGS}/themes", str(exc))
-    return respond(x_requested_with, f"{SETTINGS}/themes?theme={name}")
+        return _fail(x_requested_with, view_url("themes"), str(exc))
+    return respond(x_requested_with, view_url("themes", name))
+
+
+@router.post("/looks/new")
+def new_look(name: str = Form(...), style: str = Form("texign"), x_requested_with: str | None = Header(default=None), conn=Depends(get_db)):
+    """Looks > Make a copy to change: a look of the user's from one of Texign's own, with its paper colours (István 2027-01-02)."""
+    name = name.strip().lower().replace(" ", "-")
+    style = style if style in designer.STYLES and not designer.STYLES[style].get("print") else "texign"
+    if name in themes.custom(conn) or name == themes.PLAIN or name in designer.STYLES:
+        return _fail(x_requested_with, view_url("themes", style), f"There is already a look called {name}")
+    try:
+        themes.save(conn, name, {}, start_colors=designer.FACES[style]["print"], look={"style": style, "font": "texign", "density": ""})
+    except themes.ThemeError as exc:
+        return _fail(x_requested_with, view_url("themes", style), str(exc))
+    return respond(x_requested_with, view_url("themes", name))
+
+
+@router.post("/themes/{name}/look")
+async def save_look(name: str, request: Request, x_requested_with: str | None = Header(default=None), conn=Depends(get_db)):
+    """A look of the user's: the built-in look it is based on, its font or its spacing, one row at a time."""
+    form = await request.form()
+    allowed = {"style": [k for k, v in designer.STYLES.items() if not v.get("print")], "font": list(designer.FONTS), "density": ["", *designer.DENSITY]}
+    try:
+        themes.set_look(conn, name, {k: str(form.get(k) or "") for k in themes.LOOK_KEYS if k in form}, allowed)
+    except themes.ThemeError as exc:
+        return _fail(x_requested_with, view_url("themes", name), str(exc))
+    return respond(x_requested_with, view_url("themes", name))
 
 
 @router.post("/themes/{name}")
@@ -461,8 +492,8 @@ async def save_theme(name: str, request: Request, x_requested_with: str | None =
     try:
         themes.save(conn, name, colours)
     except themes.ThemeError as exc:
-        return _fail(x_requested_with, f"{SETTINGS}/themes?theme={name}", str(exc))
-    return respond(x_requested_with, f"{SETTINGS}/themes?theme={name}")
+        return _fail(x_requested_with, view_url("themes", name), str(exc))
+    return respond(x_requested_with, view_url("themes", name))
 
 
 @router.post("/themes/{name}/default")
@@ -470,8 +501,8 @@ def default_theme(name: str, x_requested_with: str | None = Header(default=None)
     try:
         settings.update(conn, {"theme": name})
     except ValueError as exc:
-        return _fail(x_requested_with, f"{SETTINGS}/themes", str(exc))
-    return respond(x_requested_with, f"{SETTINGS}/themes?theme={name}")
+        return _fail(x_requested_with, view_url("themes"), str(exc))
+    return respond(x_requested_with, view_url("themes", name))
 
 
 @router.post("/themes/{name}/delete")
@@ -481,8 +512,8 @@ def delete_theme(name: str, x_requested_with: str | None = Header(default=None),
         if settings.get(conn)["theme"] == name:
             settings.update(conn, {"theme": themes.PLAIN})
     except themes.ThemeError as exc:
-        return _fail(x_requested_with, f"{SETTINGS}/themes", str(exc))
-    return respond(x_requested_with, f"{SETTINGS}/themes")
+        return _fail(x_requested_with, view_url("themes"), str(exc))
+    return respond(x_requested_with, view_url("themes"))
 
 
 @router.post("/me")

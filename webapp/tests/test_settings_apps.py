@@ -32,17 +32,21 @@ def _conn(client):
 
 
 def test_each_new_app_has_its_own_settings_page_in_its_group(client):
-    for url, words in (("/settings/pdf-engine", ("TeX Live",)),
-                       ("/settings/pdf-engine/documents", ("New documents", "Colophon", "Cover details", "Each kind starts as")),
-                       ("/settings/pdf-engine/builds", ("Documents and notes",)),
+    for url, words in (("/settings/pdf-engine", ("A new document starts as", "Worksheet starts as", "Your templates", "Colophon")),
+                       ("/settings/pdf-engine/looks", ("Academic style", "Open a look")),
+                       ("/settings/pdf-engine/details", ("School or organisation", "On covers and last pages", "Document ID")),
+                       ("/settings/pdf-engine/builds", ("TeX Live", "Documents and notes")),
                        ("/settings/web-apps/curocast", ("Feeds followed", "Articles kept", "Importance", "Open Feeds"))):
         page = client.get(url)
         assert page.status_code == 200, url
         assert all(w in page.text for w in words), url
     urls = {k: m.settings_url for k, m in modules.MODULES.items()}
-    assert urls["texign"] == "/settings/pdf-engine/documents" and not {"atlas", "captures"} & set(urls)
-    for old, new in (("/settings/documents", "/settings/pdf-engine/documents"),
-                     ("/settings/documents/themes", "/settings/pdf-engine/themes"), ("/settings/documents/cover", "/settings/pdf-engine/documents/cover")):
+    assert urls["texign"] == "/settings/pdf-engine" and not {"atlas", "captures"} & set(urls)
+    for old, new in (("/settings/documents", "/settings/pdf-engine"), ("/settings/pdf-engine/documents", "/settings/pdf-engine#new"),
+                     ("/settings/documents/themes", "/settings/pdf-engine/looks"), ("/settings/documents/cover", "/settings/pdf-engine/details"),
+                     ("/settings/pdf-engine/themes?theme=seminar", "/settings/pdf-engine/looks?look=seminar#look"),
+                     ("/settings/pdf-engine/documents/me", "/settings/pdf-engine/details"),
+                     ("/settings/pdf-engine/documents/recipes", "/settings/pdf-engine/builds#recipes")):
         assert client.get(old, follow_redirects=False).headers["location"] == new, old
     for gone in ("/atlas", "/settings/pdf-engine/maps", "/settings/pdf-engine/places", "/settings/atlas", "/settings/captures", "/settings/web-apps/captures"):  # Atlas moved to Cphy (AT-22)
         assert client.get(gone, follow_redirects=False).status_code == 404, gone
@@ -58,12 +62,12 @@ def test_the_pdf_engine_is_its_own_page_on_the_settings_home(client, monkeypatch
     assert names[names.index("Plugins") + 1] == "TeX engine"  # web apps are pages under Apps (ST-1)
     assert "/settings/pdf-engine" in client.get("/settings").text
     views = [u for _, u in header_views.pdf_engine_group()["items"]]
-    assert views == ["/settings/pdf-engine", "/settings/pdf-engine/documents", "/settings/pdf-engine/themes", "/settings/pdf-engine/builds"]
+    assert views == ["/settings/pdf-engine", "/settings/pdf-engine/looks", "/settings/pdf-engine/details", "/settings/pdf-engine/builds"]
 
 
 def test_a_document_choice_is_saved_and_refused_when_unknown(client):
     done = client.post("/settings/pdf-engine/documents", data={"lang": "en", "colophon": "1"}, follow_redirects=False)
-    assert done.headers["location"] == "/settings/pdf-engine/documents"
+    assert done.headers["location"] == "/settings/pdf-engine"
     with _conn(client) as conn:
         chosen = texign_settings.get(conn)
     assert (chosen["lang"], chosen["colophon"]) == ("en", "1")
@@ -73,7 +77,7 @@ def test_a_document_choice_is_saved_and_refused_when_unknown(client):
 
 def test_notebook_settings_point_to_documents_for_the_document_choices(client):
     page = client.get("/settings/notebook").text
-    assert "/settings/pdf-engine/documents#new" in page and "export-lang-form" not in page
+    assert "/settings/pdf-engine#new" in page and "export-lang-form" not in page
 
 
 def test_new_feeds_start_from_the_settings(client):

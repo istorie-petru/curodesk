@@ -24,7 +24,7 @@
     {'button': true, 'label': _('Markdown'), 'icon': 'file-text', 'attrs': {'data-dd-export': 'md'}},
     {'button': true, 'label': _('Word (.docx)'), 'icon': 'file-type', 'attrs': {'data-dd-export': 'docx'}},
     {'href': '/settings/pdf-engine/builds', 'label': _('Every build'), 'icon': 'file-down'},
-    {'href': '/settings/pdf-engine/documents', 'label': _('Document defaults'), 'icon': 'settings'},
+    {'href': '/settings/pdf-engine', 'label': _('Document defaults'), 'icon': 'settings'},
     {'form_action': '/documents/doc/delete', 'fields': {'path': path}, 'label': _('Move to the bin'), 'icon': 'trash', 'danger': true,
      'confirm': _('Move %(a)s to the bin?', a=doc.title)}], 'Document') }}
 <button type="button" class="icon-btn" data-dd-print title="{{ _("Print the document as a PDF with Texign") }}" aria-label="{{ _("Print") }}">{{ icon('printer', 'icon-sm') }}</button>

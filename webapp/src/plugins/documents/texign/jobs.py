@@ -21,7 +21,7 @@ MODULE = "texign"
 FOLDER = ("Collections/Notes/Documents", "Exports")  # in α (volumes.ROOT), where Home/Documents went in 2026-12
 KEPT = 100
 
-modules.register(modules.Module(MODULE, "Documents", "/settings/pdf-engine/documents", icon="file-text",
+modules.register(modules.Module(MODULE, "Documents", "/settings/pdf-engine", icon="file-text",
                                 description="Print-ready PDFs from notes and Markdown files: articles, books, covers, themes and checks, built in the background"))
 
 

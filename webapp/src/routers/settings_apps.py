@@ -9,12 +9,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
 from ..plugins.curocast import feeds
-from .. import settings_apps
 from ..deps import get_db, templates
-from ..plugins.documents.texign import settings as texign_settings
+from ..plugins.documents.texign import page as texign_page, settings as texign_settings
 
 PDF = "/settings/pdf-engine"
-DOCS = PDF + "/documents"
 pdf_router = APIRouter(prefix=PDF, tags=["settings"])  # the page and its builds: open while Documents is on
 documents_router = APIRouter(prefix=PDF, tags=["settings"])  # what only Texign saves
 moved_router = APIRouter(tags=["settings"])  # the old Settings > Documents addresses
@@ -39,43 +37,32 @@ def _engine_on() -> None:
         raise HTTPException(404, "Not found")
 
 
-def _view(request: Request, template: str, **values):
-    return templates.TemplateResponse(template, {"request": request, "active_tab": "settings_pdf_engine", "crumbs": _CRUMBS, **values})
-
-
 @pdf_router.get("")
-def pdf_engine_page(request: Request, conn=Depends(get_db)):
-    """Settings > PDF engine (István 2026-12-12): its own page on the Settings home, in views: Engines (this one), Documents, Themes
-    and Builds."""
+def pdf_engine_page(request: Request, kind: str = "", conn=Depends(get_db)):
+    """Settings > TeX engine, its Start view (István 2027-01-02): what each kind of new document starts as, your templates and
+    what a note made into a PDF takes. Looks and My details are served by the plugin (texign/page.py)."""
     _engine_on()
-    return _view(request, "settings_pdf_engine.html", s=settings_apps.pdf_engine(conn))
+    return texign_page.settings_page(request, conn, "start", kind=kind)
 
 
 @pdf_router.get("/builds")
 def pdf_builds_page(request: Request, conn=Depends(get_db)):
-    """Every PDF printed, newest first, with what went wrong."""
+    """TeX Live, then every PDF printed, newest first, with what went wrong, and the saved recipes."""
     _engine_on()
-    from .. import modules
-
-    docs = None
-    if modules.is_enabled("texign"):
-        from ..plugins.documents.texign import page as texign_page
-
-        docs = texign_page.build_rows(conn)
-    return _view(request, "settings_pdf_engine_view.html", view="builds", title="Builds", docs=docs)
+    return texign_page.settings_page(request, conn, "builds")
 
 
 @documents_router.get("/documents")
-def pdf_documents_page(request: Request, conn=Depends(get_db)):
-    return _view(request, "settings_pdf_engine_documents.html", d=settings_apps.documents(conn))
+def pdf_documents_page():
+    return RedirectResponse(PDF + "#new", status_code=303)  # Documents became Start (2027-01-02)
 
 
-MOVED = {"themes": "/themes", "cover": "/documents/cover", "recipes": "/documents/recipes", "builds": "/builds"}
+MOVED = {"themes": "/looks", "cover": "/details", "recipes": "/builds#recipes", "builds": "/builds"}
 
 
 @moved_router.get("/settings/documents")
 def moved_page(request: Request):
-    return RedirectResponse(PDF + "/documents", status_code=303)
+    return RedirectResponse(PDF, status_code=303)
 
 
 @moved_router.get("/settings/documents/{view}")
@@ -89,30 +76,41 @@ async def save_documents(request: Request, conn=Depends(get_db)):
     try:
         texign_settings.update(conn, {k: str(form.get(k)) for k in texign_settings.DEFAULTS if form.get(k)})
     except ValueError as exc:
-        return _back(DOCS, error=str(exc))
-    return _back(DOCS)
+        return _back(PDF, error=str(exc))
+    return _back(PDF)
 
 
 @documents_router.post("/kind")
 async def save_kind_default(request: Request, conn=Depends(get_db)):
-    """A kind's default theme or style, or back to Texign's own for it (Settings > Documents, Each kind starts as)."""
+    """What a kind starts as (Settings > TeX engine > Start): its look (Texign's own or one of yours), spacing, paper or screen and
+    font, one row at a time; or back to Texign's own for it."""
     from ..plugins.documents.texign import designer
 
     form = await request.form()
     kind = str(form.get("kind") or "")
     if kind not in designer.NEW_KINDS:
-        return _back(DOCS, error="Unknown kind")
+        return _back(PDF, error="Unknown kind")
+    back = f"{PDF}?kind={kind}"
     if form.get("reset"):
         designer.reset_default_look(conn, kind)
-        return _back(DOCS)
+        return _back(back)
+    look_key = str(form.get("look") or form.get("style") or "")
+    if look_key:
+        try:
+            designer.start_kind_as(conn, kind, look_key)
+        except designer.DocumentError as exc:
+            return _back(back, error=str(exc))
     look = designer.kind_default(conn, kind)
-    theme, density = str(form.get("style") or ""), str(form.get("density") or "")
-    if theme in designer.STYLES and not designer.STYLES[theme].get("print"):
-        look["style"] = theme
+    density, face, font = str(form.get("density") or ""), str(form.get("face") or ""), str(form.get("font") or "")
     if density in designer.DENSITY:
         look["density"] = density
-    designer.save_default_look(conn, look, kind)
-    return _back(DOCS)
+    if face in designer.LOOK_CHOICES["face"]:
+        look["face"] = face
+    if font in designer.FONTS:
+        look["font"] = font
+    if density or face or font:
+        designer.save_default_look(conn, look, kind)
+    return _back(back)
 
 
 FEEDS_SETTINGS = "/settings/web-apps/curocast"  # Feeds' settings sit in Curocast's

@@ -1,0 +1,11 @@
+{# A small drawing of a document's page (Settings > TeX engine, 2027-01-02): its paper, colours, title and lettering, from
+   texign/settings_view.sketch. Not a preview: the document editor shows the real page. #}
+{% macro doc_sketch(s, label='') %}
+<span class="doc-sketch{% if s.shape %} is-{{ s.shape }}{% endif %} is-{{ s.face }} title-{{ s.title }}{% if s.frame %} is-framed{% endif %}{% if s.heavy %} is-heavy{% endif %}{% if s.book %} is-book{% endif %} boxes-{{ s.boxes }}"
+      data-style="--sk-paper:{{ s.paper }};--sk-ink:{{ s.ink }};--sk-accent:{{ s.accent }};--sk-rule:{{ s.rule }};--sk-muted:{{ s.muted }}"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}>
+    <span class="sk-title">Aa</span><span class="sk-sub"></span>
+    <span class="sk-line"></span><span class="sk-line"></span><span class="sk-line is-short"></span>
+    <span class="sk-head"></span>
+    <span class="sk-line"></span><span class="sk-box"></span><span class="sk-line"></span><span class="sk-line is-short"></span>
+</span>
+{% endmacro %}

@@ -37,3 +37,45 @@
 .pdf-engine-view .settings-field-row:has(.cover-field){align-items:flex-start;}
 .pdf-engine-view .settings-field-row:has(.cover-field) > .settings-row-badge{margin-top:5px;}
 .pdf-engine-view .settings-field-row:has(.cover-field) > .settings-field-label{margin-top:11px;}
+/* Settings > TeX engine, Start and Looks (István 2027-01-02): each kind and each look drawn as a small page (templates/_doc_sketch.html).
+   The page takes its colours from --sk-*; a title band, a framed page, serif letters follow the look. Not a preview. */
+.settings-stack.pdf-engine-view.is-wide{max-width:1060px; width:100%;}
+.doc-pages-card{padding:var(--space-4);}
+.doc-pages{display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:var(--space-4);}
+.doc-looks{display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:var(--space-4);}
+.doc-page-pick, .doc-look-pick{display:flex; flex-direction:column; gap:4px; color:inherit; text-decoration:none; border-radius:var(--radius-md, 8px); padding:6px;}
+.doc-page-pick:hover, .doc-look-pick:hover{background:var(--surface-container-high, var(--bg-secondary));}
+.doc-page-pick.is-on, .doc-look-pick.is-on{background:var(--accent-subtle, var(--bg-secondary));}
+.doc-page-name{font-size:var(--text-sm); color:var(--fg-primary);}
+.doc-page-sub{font-size:var(--text-xs); color:var(--fg-tertiary); line-height:1.3;}
+.doc-look-faces{display:grid; grid-template-columns:1fr 1fr; gap:6px;}
+.doc-sketch{position:relative; display:flex; flex-direction:column; gap:5%; aspect-ratio:210/297; width:100%; box-sizing:border-box; padding:11% 12%; overflow:hidden;
+  background:var(--sk-paper, #fff); border:1px solid var(--border); border-radius:4px; box-shadow:0 1px 2px rgba(0,0,0,.06); font-family:"IBM Plex Sans", "Inter", system-ui, sans-serif;}
+.doc-sketch.is-land{aspect-ratio:297/210; gap:4%; padding:7% 8%;}
+.doc-sketch.is-wide{aspect-ratio:16/9; gap:4%; padding:7% 8%;}
+.doc-sketch.is-serif{font-family:"IBM Plex Serif", "Literata", Georgia, serif;}
+.doc-sketch.is-framed{outline:2px solid var(--sk-accent); outline-offset:-7px;}
+.doc-sketch > span{display:block; flex:none;}
+.doc-sketch .sk-title{color:var(--sk-accent); font-size:clamp(11px, 1.6vw, 20px); line-height:1.05; letter-spacing:-.01em;}
+.doc-sketch.is-heavy .sk-title{-webkit-text-stroke:.6px var(--sk-accent);}  /* a heavy look drawn, not the interface in bold */
+.doc-sketch.title-band .sk-title{margin:-3% -5% 0; padding:5% 5%; background:color-mix(in srgb, var(--sk-accent) 16%, var(--sk-paper));}
+.doc-sketch.title-exam .sk-title, .doc-sketch.title-academic .sk-title, .doc-sketch.is-framed .sk-title{text-align:center;}
+.doc-sketch.title-academic.is-book .sk-title{margin-top:30%;}
+.doc-sketch .sk-sub{height:3px; width:38%; background:var(--sk-muted); opacity:.7; border-radius:2px;}
+.doc-sketch.title-exam .sk-sub, .doc-sketch.title-academic .sk-sub, .doc-sketch.is-framed .sk-sub{margin:0 auto;}
+.doc-sketch .sk-line{height:3px; background:var(--sk-ink); opacity:.22; border-radius:2px;}
+.doc-sketch .sk-line.is-short{width:62%;}
+.doc-sketch .sk-head{height:5px; width:46%; background:var(--sk-accent); border-radius:2px; margin-top:3%;}
+.doc-sketch .sk-box{height:13%; border-left:3px solid var(--sk-accent); background:color-mix(in srgb, var(--sk-rule) 35%, var(--sk-paper));}
+.doc-sketch.boxes-lines .sk-box{border-left:0; border-top:1px solid var(--sk-rule); border-bottom:1px solid var(--sk-rule); background:none;}
+.doc-sketch.is-land .sk-box, .doc-sketch.is-wide .sk-box, .doc-sketch.is-wide .sk-line:nth-of-type(n+5){display:none;}
+.doc-look-editor{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:var(--space-4); align-items:start;}
+.doc-look-sample{padding:var(--space-5); background:var(--surface-container, var(--bg-secondary));}
+.doc-look-sample .doc-sketch{max-width:320px; margin:0 auto;}
+.doc-look-editor > div > .card + .card{margin-top:var(--space-3);}
+@media (max-width: 760px){
+  .doc-pages{grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--space-2);}
+  .doc-looks{grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--space-2);}
+  .doc-look-editor{grid-template-columns:1fr;}
+  .doc-look-sample .doc-sketch{max-width:200px;}
+}
