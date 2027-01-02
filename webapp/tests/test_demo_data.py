@@ -29,3 +29,27 @@ def test_the_guide_shows_on_the_first_visit_to_an_empty_install_only(tmp_path):
     with db.connect(tmp_path / "d.sqlite") as c:
         demo_data.load(c)
         assert welcome.first_visit(c) is False
+
+
+def test_the_install_is_set_up_once_a_space_or_tag_of_the_users_own_exists(tmp_path):
+    """István 2027-01-02: Welcome leaves the avatar menu once Curo is set up. The demo's own tag and space do not count, and while the
+    demo is loaded the guide stays, so it can be removed from there."""
+    from src import tags
+
+    with db.connect(tmp_path / "c.sqlite") as c:
+        assert demo_data.set_up(c) is False
+        demo_data.load(c)
+        assert demo_data.set_up(c) is False
+        demo_data.remove(c)
+        assert demo_data.set_up(c) is False  # the Demo tag and the space it made stay behind, and still do not count
+        tags.add_tag(c, "History", "School")
+        assert demo_data.set_up(c) is True
+    with db.connect(tmp_path / "d.sqlite") as c:
+        c.execute("INSERT INTO label_groups (name, color, created_at) VALUES ('Work', 'gray', datetime('now'))")
+        assert demo_data.set_up(c) is True  # a space with no tags yet is enough
+
+
+def test_every_page_reads_the_demo_mark_with_its_other_settings():
+    from src import deps
+
+    assert demo_data.META in deps._PAGE_META_KEYS

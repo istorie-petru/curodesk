@@ -1126,9 +1126,28 @@ tr.is-selected{background:var(--selected-bg);}
 }
 .bulk-count{font-weight:var(--font-weight-regular); font-size:var(--text-sm); white-space:nowrap;}
 .bulk-count:empty{display:none;}
-.page-header-narrow.has-banner .bulk-count{
-  color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.5);
-}
+/* The selection bar, everywhere (István 2027-01-02, "like on Sound"): one small pill floating over the foot of the page,
+   never text in the header bar. How many, the actions as round icons, a thin line, then × to clear. */
+.selection-bar.bulk-actions-bar{position:fixed; z-index:39; left:50%; bottom:var(--space-5); transform:translateX(-50%); flex-wrap:nowrap; gap:2px;
+  width:max-content; max-width:calc(100% - 24px); padding:4px 6px 4px 14px; border-radius:99px; background:var(--bg-elevated); border:1px solid var(--separator);
+  box-shadow:0 4px 14px rgb(0 0 0 / .12); animation:selection-bar-in var(--dur-fast, .15s) var(--ease-standard, ease-out);}
+/* Centred over the page, not the window: half the sidebar's width to the right. */
+@media (min-width:721px){ .selection-bar.bulk-actions-bar{left:calc(50% + 26px);} html[data-sidebar-expanded] .selection-bar.bulk-actions-bar{left:calc(50% + var(--nav-w) / 2);} }
+.selection-bar.bulk-actions-bar[hidden]{display:none;}
+/* Room under the last row, so the floating bar never covers it. */
+main:not(.main-shell):has(.selection-bar.bulk-actions-bar){padding-bottom:88px;}
+.selection-bar .bulk-count{margin-right:8px; color:var(--fg-secondary); font-variant-numeric:tabular-nums;}
+.selection-bar .selection-sep{width:1px; height:20px; margin:0 4px; background:var(--separator);}
+.selection-bar .btn.btn-icon-only{min-width:32px; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:none; box-shadow:none; color:var(--fg-primary);}
+.selection-bar .btn.btn-icon-only:hover{background:var(--hover-bg, color-mix(in srgb, var(--fg-primary) 8%, transparent));}
+.selection-bar .btn.danger{color:var(--danger);}
+.selection-bar .btn.danger:hover{background:color-mix(in srgb, var(--danger) 12%, transparent);}
+.selection-bar .btn-label{display:none;}
+@keyframes selection-bar-in{from{opacity:0; transform:translate(-50%, 8px);} to{opacity:1; transform:translate(-50%, 0);}}
+@media (prefers-reduced-motion:reduce){ .selection-bar.bulk-actions-bar{animation:none;} }
+@media (min-width:721px){ body:has(#music-player:not([hidden])) .selection-bar.bulk-actions-bar{bottom:calc(var(--space-3) * 2 + var(--music-player-h));} }
+/* On a phone the bar stays in view above the bottom bar (István 2026-12-16). */
+@media (max-width:720px){ .selection-bar.bulk-actions-bar{bottom:calc(64px + var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index:calc(var(--z-mobile-tabbar, 50) + 1);} }
 /* Completed tasks stay in the table (Today/All/This-week views) but read
    as visually distinct and de-emphasized -- dimmed + strikethrough title,
    plus the divider row above (tasks_list.html) that separates them from

@@ -450,7 +450,7 @@ def get_discipline(conn: sqlite3.Connection, name: str, *, semester_uid: str = "
 
 
 # What this server's API can do beyond the first phone apps, so an app can tell "update your server" from "broken".
-FEATURES = ("files.follow_moves", "music.follow_moves", "music.moves_list", "videos.follow_moves", "books.follow_moves", "feeds.write", "finance", "finance.limits", "finance.accounts", "finance.to_amount", "university.next", "changes.if_match", "profile.language", "changes.since", "calendar.repeats", "plugins", "feeds.kinds", "feeds.collections", "feeds.pins")
+FEATURES = ("files.follow_moves", "music.follow_moves", "music.moves_list", "videos.follow_moves", "books.follow_moves", "feeds.write", "finance", "finance.limits", "finance.accounts", "finance.to_amount", "university.next", "changes.if_match", "profile.language", "changes.since", "calendar.repeats", "plugins", "feeds.kinds", "feeds.collections", "feeds.pins", "feeds.podcasts")
 
 
 def server() -> dict[str, Any]:

@@ -73,7 +73,7 @@ const got = [];
 const kinds = [{ label: "Upload", active: true }, { label: "Without a file" }];
 cd.window.choose({ title: "Add to Tracker", label: "Drop", accept: ".epub", folders: true, kinds, swapped: true, onFiles: (f, left) => got.push([f, left]) });
 const w = opened[0], box = made[0];
-const out = { kind: w.o.kind, tabs: w.o.kinds.length, swapped: w.o.swapped, folderButton: w.o.body.filter(Boolean).length, large: box.attrs.large };
+const out = { kind: w.o.kind, tabs: w.o.kinds.length, swapped: w.o.swapped, body: w.o.body.filter(Boolean).length, folderInFooter: w.o.footer.filter(Boolean).some((b) => b.props && /upload-folder/.test(b.props.class || "")), large: box.attrs.large };
 box.onFiles([], 0);
 out.openAfterNothing = w.closed === null;
 box.onFiles([{ name: "a.epub" }, { name: "b.epub" }], 1);
@@ -83,7 +83,7 @@ console.log(JSON.stringify(out));
 
 
 def test_the_upload_tab_closes_its_window_and_sends_the_chosen_files(tmp_path):
-    """cd.window.choose (ui/kit/upload.js), the Upload tab of Tracker's and Music's + windows: a drop zone and Upload a folder;
+    """cd.window.choose (ui/kit/upload.js), the Upload tab of Tracker's and Music's + windows: a drop zone as its only body (no buttons in the body, István 2027-01-02) and Choose a folder in the footer;
     choosing files closes the window and hands them on to be sent in the background. Drawn in node with stand-ins for the browser."""
     import json
     import shutil
@@ -99,18 +99,22 @@ def test_the_upload_tab_closes_its_window_and_sends_the_chosen_files(tmp_path):
     done = subprocess.run([node, str(script), str(upload)], capture_output=True, text=True, timeout=30)
     assert done.returncode == 0, done.stderr
     got = json.loads(done.stdout)
-    assert got["kind"] == "upload" and got["tabs"] == 2 and got["swapped"] is True and got["folderButton"] == 2 and got["large"] is True
+    assert got["kind"] == "upload" and got["tabs"] == 2 and got["swapped"] is True and got["body"] == 1 and got["folderInFooter"] is True and got["large"] is True
     assert got["openAfterNothing"] is True
     assert got["closed"] is True and got["sent"] == [[["a.epub", "b.epub"], 1]]
 
 
 
-def test_the_right_panel_toggle_is_kept_in_the_filters_not_the_bar(app_client):
-    """FR-3 (István 2027-01-02: "Move it into Filters"): the right panel's toggle is folded into the header's Filters panel (Notes here;
-    Documents, Calendar and Academic the same), and is a row of the View menu in the Explorer, which has its own bar."""
-    toggles = re.findall(r'<button[^>]*header-rsb-btn[^>]*>', app_client.get("/notebook").text)
-    assert toggles and all("data-header-fold" in b for b in toggles)
+def test_every_right_sidebar_has_its_button_in_the_header_bar(app_client):
+    """István 2027-01-02: "All right sides / sidebars should have a button in the header to easily change their view state". Every page
+    with a right sidebar carries the one shared button (_rsb_button.html) in the bar, never folded into Filters (data-header-fold) or a
+    menu; this reverses FR-3's fold for that button."""
+    for page, key in (("/notebook", "notebook"), ("/notebook/documents", "notebook"), ("/calendar/week", "calendar"),
+                      ("/calendar/plan", "calendar"), ("/calendar/fourweek", "calendar"),
+                      ("/explorer?folder=files:Collections/Notes", "explorer")):
+        toggles = re.findall(r'<button[^>]*data-rsb-toggle[^>]*>', app_client.get(page).text)
+        assert toggles, page
+        assert all("header-rsb-btn" in b and "data-header-fold" not in b and f'data-rsb-toggle="{key}"' in b for b in toggles), page
     explorer = app_client.get("/explorer?folder=files:Collections/Notes").text
     menu = re.search(r'id="explorer-view-panel".*?<div class="explorer-view-row"><span class="explorer-view-label">Size', explorer, re.S)
-    assert menu and 'data-rsb-toggle="explorer"' in menu.group(0)
-    assert "header-rsb-btn" not in explorer
+    assert menu and "data-rsb-toggle" not in menu.group(0)

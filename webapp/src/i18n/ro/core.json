@@ -1269,5 +1269,34 @@
   "Sub %(num)s pagină",
   "Sub %(num)s pagini",
   "Sub %(num)s de pagini"
- ]
+ ],
+ "Rated %(n)s of %(m)s": "Notat cu %(n)s din %(m)s",
+ "Resolve all": "Rezolvă tot",
+ "Resolving all": "Se rezolvă tot",
+ "Apply what it proposes": "Aplică ce propune",
+ "Nothing waits for a yes": "Nimic nu așteaptă un da",
+ "Resolve all %(n)s? Each one takes what it proposes.": "Rezolvi toate cele %(n)s? Fiecare primește ce propune.",
+ "Of each double the first copy is kept; the others go to the bin.": "Din fiecare dublură se păstrează primul exemplar; celelalte merg în coș.",
+ "History puts each back.": "Istoricul le poate pune pe fiecare la loc.",
+ "%(n)s resolved": "%(n)s rezolvate",
+ "Of each double the entry with a file is kept and the others are deleted; their files go to the Bin.": "Din fiecare dublură se păstrează intrarea cu fișier, iar celelalte se șterg; fișierele lor merg în Coș.",
+ "Resolve %(num)s proposal? It takes what was found.": [
+  "Rezolvi %(num)s propunere? Primește ce s-a găsit.",
+  "Rezolvi toate cele %(num)s propuneri? Fiecare primește ce s-a găsit.",
+  "Rezolvi toate cele %(num)s de propuneri? Fiecare primește ce s-a găsit."
+ ],
+ "%(num)s proposal resolved": [
+  "%(num)s propunere rezolvată",
+  "%(num)s propuneri rezolvate",
+  "%(num)s de propuneri rezolvate"
+ ],
+ "%(num)s could not be": [
+  "%(num)s nu a putut fi",
+  "%(num)s nu au putut fi",
+  "%(num)s nu au putut fi"
+ ],
+ "Computers and folders": "Calculatoare și dosare",
+ "Not installed on the server": "Nu este instalat pe server",
+ "Off. Keeps music, videos, notes, books, photos and your volumes the same on the server and your computers": "Oprit. Păstrează la fel muzica, videoclipurile, notițele, cărțile, fotografiile și volumele tale pe server și pe calculatoare",
+ "Starting": "Pornește"
 }

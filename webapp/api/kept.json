@@ -601,6 +601,7 @@
    "icon",
    "items",
    "keywords",
+   "kinds",
    "name",
    "new",
    "sources",
@@ -3918,6 +3919,65 @@
   "PUT /api/v1/notebook/sources/{uid}": [
    "new",
    "uid"
+  ],
+  "GET /api/v1/feeds/episodes": [
+   "audio_bytes",
+   "audio_type",
+   "duration",
+   "has_audio",
+   "heard_at",
+   "items",
+   "link",
+   "new",
+   "next",
+   "played",
+   "position",
+   "published",
+   "read",
+   "show",
+   "show_title",
+   "starred",
+   "summary",
+   "title",
+   "uid"
+  ],
+  "PATCH /api/v1/feeds/episodes/{uid}": [
+   "audio_bytes",
+   "audio_type",
+   "duration",
+   "has_audio",
+   "heard_at",
+   "link",
+   "new",
+   "played",
+   "position",
+   "published",
+   "read",
+   "show",
+   "show_title",
+   "starred",
+   "summary",
+   "title",
+   "uid"
+  ],
+  "POST /api/v1/feeds/episodes/{uid}/place": [
+   "audio_bytes",
+   "audio_type",
+   "duration",
+   "has_audio",
+   "heard_at",
+   "link",
+   "new",
+   "played",
+   "position",
+   "published",
+   "read",
+   "show",
+   "show_title",
+   "starred",
+   "summary",
+   "title",
+   "uid"
   ]
  },
  "body_required": {
@@ -4227,7 +4287,14 @@
    "uids"
   ],
   "VideoPlaceBody": [],
-  "WorksBody": []
+  "WorksBody": [],
+  "FeedPlaceBody": [
+   "fraction"
+  ],
+  "PodcastEpisodeBody": [],
+  "PodcastPlaceBody": [
+   "position"
+  ]
  },
  "removed": {
   "DELETE /api/v1/media/art/rules/{uid}": "the graph rules left Art (D49, István 2026-12-30): each collection has its own view of the graph; an older phone's rules page answers 404, its library still loads",
@@ -4307,6 +4374,8 @@
   "GET /api/v1/events/{uid}",
   "GET /api/v1/feeds",
   "GET /api/v1/feeds/collections",
+  "GET /api/v1/feeds/episodes",
+  "GET /api/v1/feeds/episodes/{uid}/audio",
   "GET /api/v1/feeds/items",
   "GET /api/v1/feeds/items/{uid}/episode",
   "GET /api/v1/feeds/items/{uid}/pictures/{n}",
@@ -4441,6 +4510,7 @@
   "PATCH /api/v1/documents/front",
   "PATCH /api/v1/documents/settings",
   "PATCH /api/v1/events/{uid}",
+  "PATCH /api/v1/feeds/episodes/{uid}",
   "PATCH /api/v1/feeds/items/{uid}",
   "PATCH /api/v1/feeds/{uid}",
   "PATCH /api/v1/habits/{uid}",
@@ -4465,6 +4535,7 @@
   "POST /api/v1/events",
   "POST /api/v1/events/{uid}/duplicate",
   "POST /api/v1/feeds",
+  "POST /api/v1/feeds/episodes/{uid}/place",
   "POST /api/v1/feeds/items/read",
   "POST /api/v1/feeds/items/{uid}/place",
   "POST /api/v1/feeds/opml",

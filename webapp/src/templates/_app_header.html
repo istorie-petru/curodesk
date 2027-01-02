@@ -9,7 +9,7 @@
 <cd-header-bar app="{{ app }}"{% if header_look(request) == "calm" %} look="calm"{% endif %} class="page-header-region app-header-region {{ cls }}"{% if side %} side="{{ side }}"{% endif %}{% if _src %} banner="{{ _src }}"{% endif %}>
 {{ caller() }}
 {%- for v in (views or []) %}<a slot="views" class="header-view" href="{{ v.href }}" data-view="{{ v.key }}">{{ v.label|tr }}</a>{% endfor -%}
-{%- set _hp = profile_info(request) or {'name': '', 'photo': None, 'signed_in': False} %}{% set profile_app = app %}
+{%- set _hp = profile_info(request) or {'name': '', 'photo': None, 'signed_in': False, 'welcome': False} %}{% set profile_app = app %}
 <div slot="end" class="header-end">{% include "_header_profile.html" %}</div>
 </cd-header-bar>
 {% endmacro %}

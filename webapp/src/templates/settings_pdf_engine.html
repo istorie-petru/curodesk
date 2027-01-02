@@ -1,22 +1,233 @@
-{# Settings > PDF engine, its Engines view (István 2026-12-12: its own page on the Settings home, in views; header_views.pdf_engine_group).
-   The documents themselves are made in the Notebook's Documents. #}
+{# Settings > TeX engine (István 2027-01-02: rebuilt around your data, your defaults and the looks): Start, Looks, My details and
+   Builds, one view each (header_views.pdf_engine_group). The values come from plugins/documents/texign/settings_view.py. The
+   documents themselves are made in Documents. #}
 {% extends "base.html" %}
-{% block title %}{{ _("%(a)s - TeX engine", a=_("Engines")) }}{% endblock %}
+{% block title %}{{ _(title) }} - {{ _("TeX engine") }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ static_url('app_pages.css') }}"><link rel="stylesheet" href="{{ static_url('documents.css') }}">{% if view == 'details' %}<link rel="stylesheet" href="{{ static_url('documents/cover_field.css') }}">{% endif %}{% endblock %}
 {% block content %}
 {% from "_page_header_narrow.html" import page_header_narrow with context %}
 {% from "_section_row.html" import section_row %}
-{% from "_settings_rows.html" import item_row %}
+{% from "_settings_rows.html" import item_row, select_row, link_row, row_badge %}
+{% from "_inputs.html" import text_input, textarea_input %}
+{% from "_empty_state.html" import empty_state %}
+{% from "_action_menu.html" import action_menu %}
+{% from "_doc_sketch.html" import doc_sketch %}
 {{ page_header_narrow("TeX engine", "file-cog") }}
-<div class="settings-stack">
-{% set d = s.documents %}
-{% call section_row('') %}{{ _("Engines") }}{% endcall %}
+<div class="settings-stack pdf-engine-view{% if view in ('start', 'looks') %} is-wide{% endif %}">
+
+{% if view == 'start' %}
+{# Start: what each kind begins as, drawn; the picked kind's rows under the pages; your templates; notes made into PDFs. #}
+{% set st = start %}
+{% call section_row('') %}{{ _("A new document starts as") }}{% endcall %}
+<div class="card doc-pages-card">
+    <div class="doc-pages">
+        {% for k in st.kinds %}
+        <a class="doc-page-pick{% if k.key == st.on.key %} is-on{% endif %}" href="?kind={{ k.key }}"{% if k.key == st.on.key %} aria-current="true"{% endif %}>
+            {{ doc_sketch(k.sketch) }}
+            <span class="doc-page-name">{{ k.name }}</span><span class="doc-page-sub">{{ k.sub }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% set k = st.on %}
+{% call section_row('', id='kind') %}{{ _("%(a)s starts as", a=k.name) }}{% endcall %}
 <div class="card">
-    {% if d %}
-    {% call item_row('TeX Live', 'LuaLaTeX and Biber print documents and notes' if d.ready else 'Not installed. On the server run: ' ~ d.install, 'cpu') %}
-    {% if d.ready %}<span class="pill-static pill-green">{{ _("Ready") }}</span>
-    {% else %}<button type="button" class="icon-btn" data-copy="{{ d.install }}" title="{{ _("Copy") }}" aria-label="{{ _("Copy the install command") }}">{{ icon('clipboard', 'icon-sm') }}</button>{% endif %}
-    {% endcall %}
+    {{ select_row('/settings/pdf-engine/kind', 'start-' ~ k.key ~ '-look', 'look', 'Look', "Texign's own or one of yours", st.looks, k.look, extra={'kind': k.key}, badge='palette') }}
+    {{ select_row('/settings/pdf-engine/kind', 'start-' ~ k.key ~ '-density', 'density', 'Spacing', '', st.densities, k.density, extra={'kind': k.key}, badge='list') }}
+    {{ select_row('/settings/pdf-engine/kind', 'start-' ~ k.key ~ '-face', 'face', 'For', 'Paper, or a PDF read on a screen', st.faces, k.face, extra={'kind': k.key}, badge='monitor') }}
+    {{ select_row('/settings/pdf-engine/kind', 'start-' ~ k.key ~ '-font', 'font', 'Font', '', st.fonts, k.font, extra={'kind': k.key}, badge='type') }}
+    {% if k.saved %}
+    <form class="settings-field-row" method="post" action="/settings/pdf-engine/kind"><input type="hidden" name="kind" value="{{ k.key }}"><input type="hidden" name="reset" value="1">
+        {{ row_badge('rotate-ccw') }}<span class="settings-field-label">{{ _("Changed from Texign's own") }}<span class="settings-field-hint">{{ _("The rest is saved from a document: ⋯, Use as the defaults") }}</span></span><span class="spacer"></span>
+        <button type="submit" class="btn btn-sm">{{ _("Back to Texign's own") }}</button></form>
+    {% else %}
+    {% call item_row("Texign's own", 'Change a document, then ⋯, Use as the defaults, to keep the rest too', 'check') %}{% endcall %}
     {% endif %}
 </div>
+{% call section_row('', id='templates') %}{{ _("Your templates") }}{% endcall %}
+<div class="card">
+    {% for t in st.templates %}
+    {{ link_row(t.href, t.name, t.kind, icon_name='file-text') }}
+    {% else %}
+    {% call item_row('No templates yet', 'In a document: ⋯, Save as template', 'file-plus') %}{% endcall %}
+    {% endfor %}
+</div>
+{% set R = {} %}{% for r in documents.rows %}{% set _void = R.update({r.key: r}) %}{% endfor %}
+{% macro doc_rows(keys) %}{% for key in keys if key in R %}{% set r = R[key] %}{{ select_row('/settings/pdf-engine/documents', 'documents-' ~ r.key|replace('_', '-') ~ '-form', r.key, r.label, r.hint, r['items'], r.value, badge=r.icon) }}{% endfor %}{% endmacro %}
+{% for title, keys, folded in [('Notes and citations', ['lang', 'notes', 'citations', 'bibliography'], false), ('When a note becomes a PDF', ['format', 'together', 'doc_class', 'theme', 'cover', 'colophon'], false),
+                               ('Books', ['sides', 'notenumbers', 'endnotes'], true)] %}
+{% call section_row('', id=('new' if loop.first else none), collapsed=folded) %}{{ _(title) }}{% endcall %}
+<div class="card">{{ doc_rows(keys) }}</div>
+{% endfor %}
+
+{% elif view == 'looks' %}
+{# Looks: Texign's own looks and yours, on paper and on a screen; the open one below, yours to change, Texign's to copy. #}
+{% set L = looks %}
+{% call section_row('') %}{{ _("Looks") }}{% endcall %}
+<div class="card doc-pages-card">
+    <div class="doc-looks">
+        {% for x in L.all %}
+        <a class="doc-look-pick{% if L.on and x.key == L.on.key %} is-on{% endif %}" href="?look={{ x.key }}#look"{% if L.on and x.key == L.on.key %} aria-current="true"{% endif %}>
+            <span class="doc-look-faces">{{ doc_sketch(x.paper) }}{{ doc_sketch(x.screen) }}</span>
+            <span class="doc-page-name">{{ x.name }}{% if x.mine and x.key == L.default_colours %} · {{ _("used for notes") }}{% endif %}</span><span class="doc-page-sub">{{ x.about }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% if not L.on %}
+<div class="card">{% call item_row('Open a look', 'Texign’s own looks can be copied; a copy is yours to change: colours, font, spacing', 'info') %}{% endcall %}</div>
+{% elif L.on.mine %}
+{% set E = L.edit %}
+{% call section_row('', id='look') %}{{ _("%(a)s · yours", a=L.on.name) }}{% endcall %}
+<div class="doc-look-editor">
+    <div class="card doc-look-sample">{{ doc_sketch(E.sample, _('A page in %(a)s', a=L.on.name)) }}</div>
+    <div>
+        <div class="card">
+            {{ select_row('/documents/themes/' ~ L.on.key ~ '/look', 'look-style', 'style', 'Based on', 'Its title, contents, chapters and boxes', E.styles, E.style, badge='copy') }}
+            {{ select_row('/documents/themes/' ~ L.on.key ~ '/look', 'look-font', 'font', 'Font', '', E.fonts, E.font, badge='type') }}
+            {{ select_row('/documents/themes/' ~ L.on.key ~ '/look', 'look-density', 'density', 'Spacing', '', E.densities, E.density, badge='list') }}
+        </div>
+        <form method="post" action="/documents/themes/{{ L.on.key }}" id="doc-theme-form"></form>
+        <div class="card doc-colours">
+            {% for row in E.rows %}
+            <div class="settings-field-row">
+                <span class="settings-row-badge doc-swatch-badge" aria-hidden="true"><span class="doc-swatch doc-swatch-wide" data-style="background:{{ row.value }}"></span></span>
+                <label class="settings-field-label" for="doc-colour-{{ row.key }}">{{ row.label|tr }}</label>
+                <span class="spacer"></span>
+                {{ text_input({'id': 'doc-colour-' ~ row.key, 'name': row.key, 'value': row.value, 'maxlength': '7', 'pattern': '#[0-9a-fA-F]{6}', 'autocomplete': 'off', 'data-change-submit': true, 'form': 'doc-theme-form'}) }}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="card">
+            <div class="settings-field-row">
+                {{ row_badge('star') }}
+                <span class="settings-field-label">{{ _("This look") }}<span class="settings-field-hint">{{ _("On a screen it keeps the page of %(a)s", a=(E.styles | selectattr('uid', 'equalto', E.style) | map(attribute='name') | first)) }}</span></span>
+                <span class="spacer"></span>
+                {% if L.on.key != L.default_colours %}<form method="post" action="/documents/themes/{{ L.on.key }}/default" class="form-inline"><button type="submit" class="btn btn-sm">{{ _("Use for notes") }}</button></form>{% endif %}
+                <form method="post" action="/documents/themes/{{ L.on.key }}/delete" class="form-inline" data-confirm-sheet="{{ _("Delete the look %(a)s?", a=(L.on.name)) }}"><button type="submit" class="btn btn-sm ghost danger">{{ icon('trash', 'icon-sm') }} {{ _("Delete") }}</button></form>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+{% call section_row('', id='look') %}{{ _("%(a)s · Texign's own", a=L.on.name) }}{% endcall %}
+<div class="doc-look-editor">
+    <div class="card doc-look-sample">{{ doc_sketch(L.sample, _('A page in %(a)s', a=L.on.name)) }}</div>
+    <div>
+        <div class="card">
+            {% for ic, label, value in L.sets %}{% call item_row(label, value, ic) %}{% endcall %}{% endfor %}
+        </div>
+        <form method="post" action="/documents/looks/new" class="card" id="copy" autocomplete="off">
+            <div class="settings-field-row">
+                {{ row_badge('plus') }}
+                <label class="settings-field-label" for="doc-look-name">{{ _("Make a copy to change") }}<span class="settings-field-hint">{{ _("Lowercase letters, digits and hyphens") }}</span></label>
+                <span class="spacer"></span>
+                {{ text_input({'id': 'doc-look-name', 'name': 'name', 'maxlength': '32', 'required': true, 'autocomplete': 'off', 'placeholder': _('Name')}) }}
+                <input type="hidden" name="style" value="{{ L.on.key }}">
+                <button type="submit" class="icon-btn" title="{{ _('Make it') }}" aria-label="{{ _('Make it') }}">{{ icon('check', 'icon-sm') }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% elif view == 'details' %}
+{# My details (István 2026-12-17, one page since 2027-01-02): typed once; titles, covers, last pages, letters and signatures take
+   them when a document leaves them empty. #}
+{% set D = details %}
+{% set ME_ICONS = {'author': 'user', 'role': 'briefcase', 'organization': 'school', 'address': 'map-pin', 'location': 'map', 'phone': 'phone', 'email': 'mail', 'logo': 'image', 'signature': 'pen-line'} %}
+<form method="post" action="/documents/me" id="doc-me-form" autocomplete="off"></form>
+{% for title, keys in [('You', ['author', 'role', 'organization']), ('Where to reach you', ['address', 'location', 'phone', 'email']), ('Pictures', ['logo', 'signature'])] %}
+{% if loop.last %}
+{% set COVER_ICONS = {'department': 'users', 'contact': 'mail', 'version': 'git-branch', 'status': 'flag', 'copyright': 'copyright', 'docid': 'hash'} %}
+{% call section_row('') %}{{ _("On covers and last pages") }}{% endcall %}
+<form class="card" method="post" action="/documents/cover" id="doc-cover-form" autocomplete="off">
+    {% for f in D.front %}
+    <div class="settings-field-row">
+        {{ row_badge(COVER_ICONS.get(f.key, 'info')) }}
+        <span class="settings-field-label">{{ f.label|tr }}</span>
+        <span class="spacer"></span>
+        <input type="hidden" id="doc-front-{{ f.key }}" name="{{ f.key }}" value="{{ f.value }}" data-cover-field data-label="{{ f.label|tr }}" data-change-submit>
+    </div>
+    {% endfor %}
+    <script type="application/json" data-cover-options>{{ D.cover_options|tojson }}</script>
+</form>
+{% endif %}
+{% call section_row('') %}{{ _(title) }}{% endcall %}
+<div class="card">
+    {% for f in D.me if f.key in keys %}
+    <div class="settings-field-row{% if f.key == 'address' %} is-tall{% endif %}">
+        {{ row_badge(ME_ICONS.get(f.key)) }}
+        {% if f.pictures is not none %}<span class="settings-field-label">{{ f.label|tr }}</span>{% else %}<label class="settings-field-label" for="doc-me-{{ f.key }}">{{ f.label|tr }}</label>{% endif %}
+        <span class="spacer"></span>
+        {% if f.pictures is not none %}
+        {% set ms_mode = 'single' %}{% set ms_autosubmit = true %}{% set ms_bare = true %}{% set ms_form_id = 'doc-me-form' %}{% set ms_name = f.key %}
+        {% set ms_label = f.label|tr %}{% set ms_items = f.pictures %}{% set ms_selected = f.value %}{% set ms_wide = false %}
+        {% include "_widget_list_multiselect.html" %}
+        {% elif f.key == 'address' %}
+        {{ textarea_input({'id': 'doc-me-address', 'name': 'address', 'rows': '3', 'maxlength': '800', 'data-change-submit': true, 'form': 'doc-me-form'}, f.value) }}
+        {% else %}
+        {{ text_input({'id': 'doc-me-' ~ f.key, 'name': f.key, 'value': f.value, 'maxlength': '300', 'data-change-submit': true, 'form': 'doc-me-form'}, 'email' if f.key == 'email' else 'text') }}
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+
+{% else %}
+{# Builds: TeX Live first, then what needs a look, then every PDF made, then the saved recipes. #}
+{% set B = builds %}
+<div class="card">
+    {% call item_row('TeX Live', 'LuaLaTeX and Biber print documents and notes' if B.ready else 'Not installed. On the server run: ' ~ B.install, 'cpu') %}
+    {% if B.ready %}<span class="pill-static pill-green">{{ _("Ready") }}</span>
+    {% else %}<button type="button" class="icon-btn" data-copy="{{ B.install }}" title="{{ _("Copy") }}" aria-label="{{ _("Copy the install command") }}">{{ icon('clipboard', 'icon-sm') }}</button>{% endif %}
+    {% endcall %}
+</div>
+{% macro build_list(rows) %}
+<ul class="nbp-list">
+    {% for r in rows %}
+    <li class="doc-build">
+        <div class="nbp-row">
+            <span class="nbp-row-icon">{{ icon('file-text', 'icon-sm') }}</span>
+            <span class="nbp-row-text"><span class="nbp-row-title">{{ r.title }}</span><span class="nbp-row-sub">{{ r.sub }}</span></span>
+            {% if r.problems %}<span class="cell-tag pill-yellow">{{ _("%(a)s to check", a=(r.problems | length)) }}</span>{% endif %}
+            <span class="cell-tag pill-{{ r.colour }}">{{ r.state }}</span>
+            <span class="nbp-row-when">{{ r.when | relative_date if r.when else '' }}</span>
+            {{ action_menu(([{'href': '/documents/jobs/' ~ r.id ~ '/file', 'icon': 'download', 'label': _('Download')}] if r.file else [])
+                + [{'form_action': '/documents/jobs/' ~ r.id ~ '/again', 'icon': 'rotate-cw', 'label': _('Build again')}], 'Build actions') }}
+        </div>
+        {% if r.error or r.problems %}
+        <ul class="doc-checks">
+            {% if r.error %}<li class="doc-check is-error">{{ icon('alert-circle', 'icon-sm') }}<span>{{ r.error }}</span></li>{% endif %}
+            {% for p in r.problems %}<li class="doc-check">{{ icon('alert-triangle', 'icon-sm') }}<span>{{ p.message }}</span></li>{% endfor %}
+        </ul>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+{% if B.check %}
+{% call section_row('', id='check') %}{{ _("Needs a look") }}{% endcall %}
+<div class="card">{{ build_list(B.check) }}</div>
+{% endif %}
+{% call section_row('', id='documents') %}{{ _("Documents and notes") }}{% endcall %}
+<div class="card">{% if B.done %}{{ build_list(B.done) }}{% else %}{{ empty_state('No builds yet', 'file-down') }}{% endif %}</div>
+{% if B.recipes %}
+{% call section_row('', id='recipes') %}{{ _("Recipes") }}{% endcall %}
+<div class="card">
+    <ul class="nbp-list">
+        {% for r in B.recipes %}
+        <li><div class="nbp-row">
+            <span class="nbp-row-icon">{{ icon('file-json', 'icon-sm') }}</span>
+            <span class="nbp-row-text"><span class="nbp-row-title">{{ r.name }}</span><span class="nbp-row-sub">{{ r.sub }}</span></span>
+            <form method="post" action="/documents/recipes/{{ r.name | urlencode }}/build" class="form-inline"><button type="submit" class="btn ghost">{{ icon('play', 'icon-sm') }} {{ _("Build") }}</button></form>
+            {{ action_menu([{'form_action': '/documents/recipes/' ~ (r.name | urlencode) ~ '/delete', 'icon': 'trash', 'label': _('Move to the bin'), 'danger': true}], 'Recipe actions') }}
+        </div></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endif %}
 </div>
 {% endblock %}
+{% block extra_scripts %}{% if view == 'details' %}<script defer src="{{ static_url('documents/cover_field.js') }}"></script>{% endif %}{% endblock %}

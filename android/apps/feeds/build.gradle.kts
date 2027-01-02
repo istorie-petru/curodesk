@@ -55,6 +55,9 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.work.runtime)
+    // A podcast's episodes play in the background (ListenService), as Music's songs do.
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 }

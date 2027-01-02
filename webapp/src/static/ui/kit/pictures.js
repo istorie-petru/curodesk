@@ -29,7 +29,11 @@
   let pictures = null;
   function collection() {
     if (!pictures) {
-      pictures = window.CurodavApi.open("pineart").artCollection().then((raw) => {
+      // The web apps (Music, Library...) read it through their API client; the hub's pages have none and ask /pineart/pictures, behind
+      // the normal sign-in, which leaves the sensitive pictures out itself.
+      const read = window.CurodavApi ? window.CurodavApi.open("pineart").artCollection()
+        : fetch("/pineart/pictures", { credentials: "same-origin" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      pictures = read.then((raw) => {
         const sensitive = new Set((raw.keywords || []).filter((k) => k.sensitive).map((k) => k.name.toLowerCase()));
         return (raw.items || []).filter((i) => !(i.tags || []).some((tag) => sensitive.has(tag.toLowerCase())))
           .sort((a, b) => String(b.added_at || "").localeCompare(String(a.added_at || "")));
@@ -150,41 +154,52 @@
     }
     wire() {
       const at = (s) => this.querySelector(s);
-      const upload = at("[data-picker-upload]"), box = at("[data-picker]"), grid = at(".picker-grid"), empty = at(".picker-empty"), more = at("[data-picker-more]"), fit = at("[data-picker-fit]"), search = at("cd-search-field");
+      const upload = at("[data-picker-upload]"), box = at("[data-picker]"), grid = at(".picker-grid"), empty = at(".picker-empty"), moreBtn = at("[data-picker-more]"), fit = at("[data-picker-fit]"), search = at("cd-search-field");
       const ratio = parseFloat(this.getAttribute("ratio")) || 0;
       columns(grid);
-      let cursor = "", timer = 0, turn = 0;
+      // The pictures come from the collection read once a page (as for the ⋯ menu's "Choose from Art…"), searched and filtered by
+      // shape here: the old /picker/list route did not come over from Curodav, so every press of the Art tab failed.
+      let all = null, shown = [], drawn = 0, timer = 0;
       const show = (name) => {
         this.querySelectorAll("[data-picker-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.pickerTab === name)));
         upload.hidden = name !== "upload";
         box.hidden = name === "upload";
-        if (name === "pineart") { load(false); search.querySelector("input").focus(); }
+        if (name === "pineart") { load(); search.querySelector("input").focus(); }
       };
-      const pick = async (p) => {
-        try { await take(upload.querySelector('input[type="file"]'), "/picker/" + encodeURIComponent(p.uid) + "?w=2400", p.title); show("upload"); } catch (e) { failed(tr("That picture could not be loaded")); }
+      const pick = async (p, button) => {
+        button.disabled = true;
+        try { await take(upload.querySelector('input[type="file"]'), imageUrl(p, 1600), p.title); show("upload"); } catch (e) { failed(tr("That picture could not be loaded")); } finally { button.disabled = false; }
       };
-      const load = async (append) => {
-        const mine = ++turn;
-        if (!append) { grid.replaceChildren(); cursor = ""; }
-        const q = new URLSearchParams({ q: search.value.trim(), cursor, limit: "48" });
-        if (ratio && fit.getAttribute("aria-pressed") === "true") q.set("fit", String(ratio));
-        try {
-          const resp = await fetch("/picker/list?" + q, { credentials: "same-origin" });
-          if (!resp.ok) throw new Error(resp.status);
-          const got = await resp.json();
-          if (mine !== turn) return;
-          grid.append(...got.items.map((p) => card(p, "picker-tile", "/picker/" + p.uid + "?w=480", () => pick(p), { role: "option" })));
-          cursor = got.next;
-          more.hidden = !got.next;
-          grid.append(more); // at the end of the deck, so scrolling to it brings the next ones
-          empty.hidden = grid.children.length > 0;
-        } catch (e) { failed(tr("Your pictures could not be loaded")); }
+      // A picture suits the shape when it crops to it without losing most of it: within half as much again either way, and for a very
+      // wide shape (a banner) any picture clearly wider than tall (old Curodav's art_images.fitting).
+      const suits = (p) => {
+        if (!p.width || !p.height) return true;
+        const r = p.width / p.height;
+        return ratio >= 2 ? r >= 1.3 : r >= ratio / 1.5 && r <= ratio * 1.5;
+      };
+      const more = () => {
+        shown.slice(drawn, drawn + STEP).forEach((p) => moreBtn.before(card(p, "picker-tile", imageUrl(p, 480), (b) => pick(p, b), { role: "option" })));
+        drawn += STEP;
+        moreBtn.hidden = drawn >= shown.length;
+      };
+      const draw = () => {
+        const words = fold(search.value).split(/\s+/).filter(Boolean);
+        const shape = ratio && fit.getAttribute("aria-pressed") === "true";
+        shown = (all || []).filter((p) => (!shape || suits(p)) && (!words.length || words.every((w) => fold([p.title, ...(p.tags || [])].join(" ")).includes(w))));
+        grid.replaceChildren(moreBtn);
+        drawn = 0;
+        empty.hidden = shown.length > 0;
+        more();
+      };
+      const load = async () => {
+        if (all) { draw(); return; }
+        try { all = await collection(); draw(); } catch (e) { failed(tr("Your pictures could not be loaded")); }
       };
       this.querySelectorAll("[data-picker-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.pickerTab)));
-      fit.addEventListener("click", () => { fit.setAttribute("aria-pressed", String(fit.getAttribute("aria-pressed") !== "true")); load(false); });
-      more.addEventListener("click", () => load(true));
-      new IntersectionObserver((seen) => { if (seen[0].isIntersecting && !more.hidden) load(true); }, { root: grid, rootMargin: "200px" }).observe(more); // more come as the list scrolls
-      search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(false), 250); });
+      fit.addEventListener("click", () => { fit.setAttribute("aria-pressed", String(fit.getAttribute("aria-pressed") !== "true")); draw(); });
+      moreBtn.addEventListener("click", more);
+      new IntersectionObserver((seen) => { if (seen[0].isIntersecting && !moreBtn.hidden) more(); }, { root: grid, rootMargin: "200px" }).observe(moreBtn); // more come as the list scrolls
+      search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
       search.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
     }
   });

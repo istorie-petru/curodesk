@@ -69,3 +69,13 @@ def test_pineart_lives_only_under_curos_address(client):
     """D31: no pineart.<domain> host; the page is /pineart."""
     assert client.get("/", headers={"Host": "pineart.example.test"}, follow_redirects=False).status_code != 303
     assert client.get("/pineart").status_code == 200
+
+
+def test_the_hubs_picture_picker_lists_the_collection_without_sensitive_pictures(client):
+    """The hub's pages (a class's banner, a space's banner) carry no API token: their Art tab reads /pineart/pictures."""
+    kept = _save(client, "green", title="Sea", tags="coast")
+    hidden = _save(client, "black", title="Other", tags="private")
+    client.put("/api/v1/media/art/keywords/private", json={"sensitive": True}, headers=ORIGIN)
+    items = client.get("/pineart/pictures").json()["items"]
+    assert [i["uid"] for i in items] == [kept] and hidden not in {i["uid"] for i in items}
+    assert {"title", "width", "height", "tags", "version"} <= set(items[0])

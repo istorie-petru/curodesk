@@ -7,7 +7,8 @@ import org.curodav.sdk.api.FeedSource
 /**
  * Each kind of feed its own way, as on the web (plugins/curocast/kinds.py, István 2026-12-31): articles read in the quiet reader,
  * pictures open in the picture viewer, episodes that carry their pages in the scroll reader (text ones in the reader with Next
- * episode), videos open their site, posts show whole in the list. A podcast is left to the web, which plays it.
+ * episode), videos open their site, posts show whole in the list. A podcast's episodes are listened to in the app's player when the
+ * server lends them (feeds.podcasts, István 2027-01-02); an older server leaves podcasts to the web.
  */
 enum class Kind { Articles, Pictures, Episodes, Videos, Posts, Podcast }
 
@@ -45,22 +46,22 @@ object Kinds {
         else -> Opens.Reader
     }
 
-    /** The feeds this phone shows: a podcast is listened to on the web. */
-    fun followed(sources: List<FeedSource>): List<FeedSource> = sources.filter { of(it) != Kind.Podcast }
+    /** The feeds this phone shows: podcasts too when the server lends their episodes ([podcasts]), else they stay on the web. */
+    fun followed(sources: List<FeedSource>, podcasts: Boolean = false): List<FeedSource> = sources.filter { podcasts || of(it) != Kind.Podcast }
 
     /** Pinned feeds first, then the others, each by name. */
-    fun ordered(sources: List<FeedSource>): List<FeedSource> =
-        followed(sources).sortedWith(compareBy<FeedSource> { !it.pinned }.thenBy { it.title.lowercase() })
+    fun ordered(sources: List<FeedSource>, podcasts: Boolean = false): List<FeedSource> =
+        followed(sources, podcasts).sortedWith(compareBy<FeedSource> { !it.pinned }.thenBy { it.title.lowercase() })
 
     /** The kinds among the feeds, in the web's order; a filter is offered only when there are two or more. */
-    fun present(sources: List<FeedSource>): List<Kind> = followed(sources).map { of(it) }.distinct().sortedBy { it.ordinal }
+    fun present(sources: List<FeedSource>, podcasts: Boolean = false): List<Kind> = followed(sources, podcasts).map { of(it) }.distinct().sortedBy { it.ordinal }
 
     /** Every feed a collection gathers: picked by hand and brought by a keyword. */
     fun members(collection: FeedCollection): Set<String> = (collection.sources + collection.by_keyword).toSet()
 
     /** The collections worth listing: those that gather at least one feed this phone shows. */
-    fun collections(collections: List<FeedCollection>, sources: List<FeedSource>): List<FeedCollection> {
-        val shown = followed(sources).map { it.uid }.toSet()
+    fun collections(collections: List<FeedCollection>, sources: List<FeedSource>, podcasts: Boolean = false): List<FeedCollection> {
+        val shown = followed(sources, podcasts).map { it.uid }.toSet()
         return collections.filter { c -> members(c).any { it in shown } }
     }
 

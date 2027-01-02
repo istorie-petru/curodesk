@@ -7,15 +7,18 @@ import io
 
 import pytest
 
-from src.plugins.curocast import comics, feeds
+from src.plugins.curocast import comics, feeds, podcasts
 from tests.test_api_access import _bearer, _personal_token
 from tests.test_feed_comics import RSS, TOON
-from tests.test_feed_kinds import BLOG_EXCERPT, MASTODON, PAGE
+from tests.test_feed_kinds import BLOG_EXCERPT, MASTODON, PAGE, YOUTUBE
+from tests.test_podcasts import POD, SHOW, _Host
 from tests.test_feeds import fake
 from tests.test_music import client  # noqa: F401
 
 ORIGIN = {"Origin": "http://testserver"}
-ROUTES = {TOON: RSS, "https://slow.example/feed": BLOG_EXCERPT, "https://slow.example/archives": PAGE, "https://mastodon.social/@ana.rss": MASTODON}
+TUBE = "https://www.youtube.com/feeds/videos.xml?channel_id=UCabc"
+ROUTES = {TOON: RSS, "https://slow.example/feed": BLOG_EXCERPT, "https://slow.example/archives": PAGE, "https://mastodon.social/@ana.rss": MASTODON,
+          TUBE: YOUTUBE, SHOW: POD}
 
 
 @pytest.fixture
@@ -36,7 +39,7 @@ def _follow(phone, url: str) -> dict:
 
 def test_the_server_announces_what_the_feeds_app_may_ask(phone):
     features = phone.get("/api/v1/server", headers=phone.read).json()["features"]
-    assert {"feeds.kinds", "feeds.collections", "feeds.pins"} <= set(features)
+    assert {"feeds.kinds", "feeds.collections", "feeds.pins", "feeds.podcasts"} <= set(features)
 
 
 def test_a_feed_tells_its_shape_pin_and_pace_and_the_phone_can_change_them(phone):
@@ -115,3 +118,52 @@ def test_collections_list_what_they_gather(phone):
     assert (reading["name"], reading["sources"], reading["by_keyword"], reading["keywords"]) == ("Reading", [toon["uid"]], [blog["uid"]], ["history"])
     assert reading["new"] > 0
     assert phone.get("/api/v1/feeds/collections", headers=phone.other).status_code == 403
+
+
+def test_a_collection_can_gather_a_kind_every_video_feed_now_and_later(phone):
+    blog = _follow(phone, "https://slow.example/feed")
+    made = phone.post("/curocast/data/collections", json={"name": "Videos"}, headers=ORIGIN).json()
+    assert phone.patch(f"/curocast/data/collections/{made['uid']}", json={"kinds": ["films"]}, headers=ORIGIN).status_code == 400
+    assert phone.patch(f"/curocast/data/collections/{made['uid']}", json={"kinds": ["videos"]}, headers=ORIGIN).json()["kinds"] == ["videos"]
+    tube = _follow(phone, TUBE)
+    assert tube["shape"] == "videos"
+    videos = next(c for c in phone.get("/api/v1/feeds/collections", headers=phone.read).json()["items"] if c["uid"] == made["uid"])
+    assert (videos["kinds"], videos["by_keyword"], videos["sources"]) == (["videos"], [tube["uid"]], []), "the video feed followed later joins"
+    assert blog["uid"] not in videos["by_keyword"]
+    stream = phone.get(f"/curocast/data/collections/{made['uid']}/items?state=all").json()["items"]
+    assert stream and {i["source"] for i in stream} == {tube["uid"]}
+    phone.patch(f"/api/v1/feeds/{tube['uid']}", json={"shape_pick": "articles"}, headers=phone.write)
+    videos = next(c for c in phone.get("/api/v1/feeds/collections", headers=phone.read).json()["items"] if c["uid"] == made["uid"])
+    assert videos["by_keyword"] == [], "shown as articles, it leaves"
+
+
+def test_the_phone_lists_plays_and_keeps_the_place_of_podcast_episodes(phone, monkeypatch):
+    show = _follow(phone, SHOW)
+    assert show["shape"] == "podcast"
+    assert all(i["source"] != show["uid"] for i in phone.get("/api/v1/feeds/items?state=all", headers=phone.read).json()["items"]), "episodes are their own list"
+    new = phone.get(f"/api/v1/feeds/episodes?show={show['uid']}", headers=phone.read)
+    assert new.status_code == 200
+    items = new.json()["items"]
+    assert [e["title"] for e in items][:3] == ["Ep 3: Rome", "Ep 2: Dacia", "Ep 1: Troy"]
+    rome = items[0]
+    assert (rome["show"], rome["duration"], rome["position"], rome["has_audio"], rome["new"]) == (show["uid"], 3725, 0, True, True)
+    placed = phone.post(f"/api/v1/feeds/episodes/{rome['uid']}/place", json={"position": 600, "duration": 3725}, headers=phone.write)
+    assert placed.status_code == 200 and (placed.json()["position"], placed.json()["played"], placed.json()["new"]) == (600, False, False)
+    going = phone.get("/api/v1/feeds/episodes?state=progress", headers=phone.read).json()["items"]
+    assert [e["uid"] for e in going] == [rome["uid"]], "Go on listening"
+    heard = phone.post(f"/api/v1/feeds/episodes/{rome['uid']}/place", json={"position": 3000, "duration": 3725}, headers=phone.write).json()
+    assert heard["played"] and heard["read"], "past three quarters it is heard"
+    assert phone.post(f"/api/v1/feeds/episodes/{rome['uid']}/place", json={"position": -1}, headers=phone.write).status_code == 422
+    assert phone.post(f"/api/v1/feeds/episodes/{rome['uid']}/place", json={"position": 1}, headers=phone.read).status_code == 403
+    marked = phone.patch(f"/api/v1/feeds/episodes/{rome['uid']}", json={"played": False, "starred": True}, headers=phone.write).json()
+    assert (marked["played"], marked["position"], marked["starred"]) == (False, 0, True)
+    assert phone.get("/api/v1/feeds/episodes?state=nothing", headers=phone.read).status_code == 422
+    assert phone.get("/api/v1/feeds/episodes", headers=phone.other).status_code == 403
+    host = _Host()
+    real = podcasts.httpx.Client
+    monkeypatch.setattr(podcasts.httpx, "Client", lambda **kw: real(transport=host, **{k: v for k, v in kw.items() if k != "transport"}))
+    monkeypatch.setattr(podcasts.link_preview, "public", lambda url: True)
+    part = phone.get(f"/api/v1/feeds/episodes/{rome['uid']}/audio", headers={**phone.read, "Range": "bytes=2-5"})
+    assert (part.status_code, part.content, part.headers["content-type"]) == (206, b"2345", "audio/mpeg")
+    assert phone.get(f"/api/v1/feeds/episodes/{rome['uid']}/audio", headers=phone.other).status_code == 403
+    assert phone.get("/api/v1/feeds/episodes/nope/audio", headers=phone.read).status_code == 404

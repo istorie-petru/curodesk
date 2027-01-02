@@ -37,6 +37,8 @@ sealed interface Screen {
     data class Pictures(val uid: String, val start: Int = 0) : Screen
     /** An episode that carries its pages, in the scroll reader. */
     data class Pages(val uid: String) : Screen
+    /** The podcast player, over whatever was open. */
+    data object Player : Screen
     data object Settings : Screen
     data object About : Screen
 }
@@ -168,6 +170,47 @@ class FeedsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mark(uid: String, read: Boolean? = null, starred: Boolean? = null) { store.mark(uid, read, starred); pushMarks() }
 
+    // ---- podcasts (feeds.podcasts): played in ListenService, the place kept on the server ----
+
+    /** Plays an episode from where it was left and opens the player; the one playing pauses or plays on. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun listen(uid: String) {
+        val e = state.value.kept.episodes.firstOrNull { it.uid == uid } ?: return
+        val app = getApplication<Application>()
+        if (Listening.now.value.uid == uid) { Listening.toggle(app); return }
+        Listening.play(app, server(), e)
+        if (e.new) store.placed(e.copy(new = false))
+        if (_shell.value.screens.lastOrNull() != Screen.Player) push(Screen.Player)
+    }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun toggle() = Listening.toggle(getApplication())
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun seekBy(ms: Long) = Listening.seekBy(getApplication(), ms)
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun seekTo(ms: Long) = Listening.seekTo(getApplication(), ms)
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun speed(speed: Float) = Listening.speed(getApplication(), speed)
+
+    /** Heard or not, saved or not: straight to the server, whose answer the list then shows. */
+    fun markEpisode(uid: String, played: Boolean? = null, starred: Boolean? = null) {
+        viewModelScope.launch {
+            try {
+                store.placed(ask { it.api.markPodcastEpisode(uid, org.curodav.sdk.api.PodcastEpisodeBody(played = played, starred = starred)) })
+                say(when { played == true -> tr(R.string.marked_heard); played == false -> tr(R.string.marked_not_heard); starred == true -> tr(R.string.saved); else -> tr(R.string.no_longer_saved) })
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                say(if (e is IOException) tr(R.string.marking_an_episode_needs_the_server) else explain(e))
+            }
+        }
+    }
+
+    /** A podcast opened from Following: its older episodes come too. */
+    private fun showMore(source: String) {
+        if (!state.value.can("feeds.podcasts") || state.value.kept.sources.none { it.uid == source && Kinds.of(it) == org.curodav.feeds.data.Kind.Podcast }) return
+        viewModelScope.launch { runCatching { ask { it.api.listPodcastEpisodes(show = source, state = "all", limit = 200) } }.getOrNull()?.let { store.shown(it.items) } }
+    }
+
     private var seenLater: kotlinx.coroutines.Job? = null
 
     /** A post seen in the timeline: it stops calling, and the marks go to the server a moment later, together. */
@@ -193,8 +236,12 @@ class FeedsViewModel(app: Application) : AndroidViewModel(app) {
             val client = CurodavClient(c)
             try {
                 store.sync(client)
-                if (s.collection.isEmpty()) store.markAllRead(client, s.source)
-                else state.value.kept.collections.firstOrNull { it.uid == s.collection }?.let { Kinds.members(it) }.orEmpty().forEach { store.markAllRead(client, it) }
+                // A podcast's episodes only stop being new, as on the web: an episode is read by hearing it, never by Mark all read.
+                val podcasts = state.value.kept.sources.filter { Kinds.of(it) == org.curodav.feeds.data.Kind.Podcast }.map { it.uid }.toSet()
+                val sources = if (s.collection.isEmpty()) listOf(s.source) else state.value.kept.collections.firstOrNull { it.uid == s.collection }?.let { Kinds.members(it) }.orEmpty().toList()
+                sources.filter { it !in podcasts }.forEach { store.markAllRead(client, it) }
+                state.value.kept.episodes.filter { it.new && (it.show in sources || s.source.isEmpty() && s.collection.isEmpty()) }
+                    .forEach { store.placed(client.api.markPodcastEpisode(it.uid, org.curodav.sdk.api.PodcastEpisodeBody(new = false))) }
                 say(tr(R.string.marked_read))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -263,7 +310,10 @@ class FeedsViewModel(app: Application) : AndroidViewModel(app) {
     fun show(show: Show) = _shell.update { it.copy(show = show) }
     fun search(query: String) = _shell.update { it.copy(query = query) }
     /** Opens the articles of one feed, or of one collection. */
-    fun filter(source: String = "", collection: String = "") = _shell.update { it.copy(tab = Tab.Articles, screens = emptyList(), source = source, collection = collection, show = Show.All) }
+    fun filter(source: String = "", collection: String = "") {
+        _shell.update { it.copy(tab = Tab.Articles, screens = emptyList(), source = source, collection = collection, show = Show.All) }
+        if (source.isNotEmpty()) showMore(source)
+    }
     fun push(screen: Screen) = _shell.update { it.copy(screens = it.screens + screen) }
     fun back() = _shell.update { if (it.screens.isNotEmpty()) it.copy(screens = it.screens.dropLast(1)) else if (it.source.isNotEmpty() || it.collection.isNotEmpty()) it.copy(source = "", collection = "", tab = Tab.Feeds) else it.copy(tab = Tab.Articles) }
     fun say(message: String) = _shell.update { it.copy(message = message) }

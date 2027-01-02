@@ -178,7 +178,7 @@ def test_each_kind_keeps_its_own_defaults(docs):
     with db.connect(docs.app.state.settings.db_path) as conn:
         book = designer.default_look(conn, "book")
     assert book["style"] == "academic" and book["density"] == "loose" and book["spacing"] == "onehalf"
-    assert "Each kind starts as" in docs.get("/settings/pdf-engine/documents").text
+    assert "Book starts as" in docs.get("/settings/pdf-engine?kind=book").text
 
 
 def test_the_panel_gets_kinds_groups_and_defaults(docs):

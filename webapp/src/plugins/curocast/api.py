@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import Body, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from ... import api_contract, access_tokens, api_activity
 from . import collections as feeds_collections, comics, feeds, podcasts
@@ -27,7 +27,7 @@ def _bare(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 router = api_contract.router("/api/v1")
-_STATUS = {"conflict": 409, "not_found": 404, "invalid": 422, "not_a_feed": 422}
+_STATUS = {"conflict": 409, "not_found": 404, "invalid": 422, "not_a_feed": 422, "unreachable": 502}
 Limit = Annotated[int, Query(ge=1, le=200)]
 
 
@@ -81,6 +81,36 @@ def list_collections(request: Request, conn=Depends(get_db), token=Depends(requi
     """The collections, as the web's sidebar lists them (feeds.collections); they are made and changed on the web."""
     _log(conn, token, request)
     return {"items": feeds_collections.list_all(conn)}
+
+
+@router.get("/feeds/episodes", response_model=m.PodcastEpisodes, operation_id="listPodcastEpisodes")
+def list_episodes(request: Request, show: str = "", state: str = "new", q: str = "", before: str = "", limit: Limit = 50,
+                  conn=Depends(get_db), token=Depends(require("read:feeds"))):
+    """The podcasts' episodes, newest first (feeds.podcasts). `state`: new, all, progress (started, not heard; the last heard first),
+    saved or heard; `show` keeps one podcast."""
+    _log(conn, token, request)
+    return _run(podcasts.episodes, conn, show=show, state=state, q=q, before=before, limit=limit)
+
+
+@router.patch("/feeds/episodes/{uid}", response_model=m.PodcastEpisode, operation_id="markPodcastEpisode")
+def mark_episode(request: Request, uid: str, body: takes(bodies.PodcastEpisodeBody), conn=Depends(get_db), token=Depends(require("write:feeds"))):
+    """Heard or not (`played`, the place back to the start), new or not (`new`), saved or not (`starred`)."""
+    _log(conn, token, request)
+    return _run(podcasts.mark, conn, uid, {k: v for k, v in body.items() if k in ("played", "new", "starred") and v is not None})
+
+
+@router.post("/feeds/episodes/{uid}/place", response_model=m.PodcastEpisode, operation_id="setPodcastPlace")
+def episode_place(uid: str, body: takes(bodies.PodcastPlaceBody), conn=Depends(get_db), token=Depends(require("write:feeds"))):
+    """The player reports where it is, every few seconds while playing, on pause and at the end; past three quarters it is heard."""
+    return _run(podcasts.set_place, conn, uid, {k: v for k, v in body.items() if k in ("position", "duration", "ended")})
+
+
+@router.get("/feeds/episodes/{uid}/audio", operation_id="podcastAudio", **api_contract.binary("audio/*"))
+def episode_audio(uid: str, request: Request, conn=Depends(get_db), token=Depends(require("read:feeds"))):
+    """The episode's audio, fetched from its host by Curo as the player asks (Range passed on, so seeking works); the host never
+    sees the phone."""
+    opened = _run(podcasts.stream, conn, uid, request.headers.get("range", ""))
+    return StreamingResponse(opened.chunks(), status_code=opened.status, headers={**opened.headers, "Cache-Control": "no-store"})
 
 
 @router.get("/feeds/items/{uid}/text", response_model=m.FeedText, operation_id="feedItemText")

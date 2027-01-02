@@ -62,13 +62,6 @@ def documents(conn: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
-def pdf_engine(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Settings > Modules > PDF engine (István 2026-12-12): Texign (documents, notes exported as PDF), shown while its module is on."""
-    from . import modules
-
-    return {"documents": documents(conn) if modules.is_enabled("texign") else None}
-
-
 def feeds(conn: sqlite3.Connection) -> dict[str, Any]:
     """Settings > Core > Feeds: how many feeds are followed and what a new one starts with."""
     from .plugins.curocast import feeds as store

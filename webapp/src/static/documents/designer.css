@@ -572,6 +572,7 @@ h2.dp-ex-section{display:flex; align-items:baseline; gap:1em;}
 .dd-theme-bar{display:block; height:3px; width:60%; border-radius:2px; background:color-mix(in srgb, var(--fg-tertiary) 50%, transparent);}
 .dd-theme.is-classroom .dd-theme-bar, .dd-theme.is-bold .dd-theme-bar{background:var(--accent); height:5px;}
 .dd-theme-name{font-size:var(--text-xs, 12px); line-height:1.2;}
+.dd-theme.is-mine .dd-theme-bar{background:var(--dd-mine, var(--accent)); height:5px;}
 .dd-doc-top > .dd-sec{border-top:0;}
 .dd-doc-top > .dd-sec .dd-sec-head{font-weight:400; font-size:var(--text-sm); color:var(--fg-secondary); padding:4px 0;}
 .dd-sec-body > .dd-sec .dd-sec-head{font-weight:var(--font-weight-regular);}
@@ -647,7 +648,8 @@ h2.dp-ex-section{display:flex; align-items:baseline; gap:1em;}
 /* Several parts picked (István 2026-12-13): the Tasks selection bar, floating over the foot of the pages, above the zoom bar. */
 .dd-paper{position:relative;}
 .dd-selbar:not([hidden]){display:flex;}
-.dd-paper .selection-bar.bulk-actions-bar{bottom:calc(44px + var(--space-3));}
+/* Over the foot of the pages, not the window (the inspector sits to the right). */
+.dd-paper .selection-bar.bulk-actions-bar.dd-selbar{position:absolute; left:50%; bottom:calc(44px + var(--space-3));}
 .dd-module.is-picked > .dd-module-head{background:color-mix(in srgb, var(--accent) 8%, transparent);}
 
 /* documents made from zero (István 2026-12-17): slides, and the parts of letters, forms, posters, plans and CVs (texign/parts.py) */

@@ -301,8 +301,12 @@ button.snd-num .icon{display:none; color:var(--fg-primary);}
 .snd-care-window .modal-body{padding:var(--space-4) var(--space-5); overflow-y:auto; display:flex; flex-direction:column; gap:var(--space-3); min-height:0; flex:1;}
 .snd-care-window .field{display:flex; flex-direction:column; gap:var(--space-1);}
 .snd-care-text{width:100%; min-height:300px; box-sizing:border-box; resize:vertical; font-family:ui-monospace, monospace; font-size:var(--text-sm);}
-.snd-care-proposals .btn{flex:none;}
-.snd-proposal-text{display:flex; flex:1 1 auto; min-width:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer;}
+/* A proposal is a plain row (no buttons in the body, István 2027-01-02): a click goes through them one at a time, a right click has
+   Apply and Skip; Review one by one and Resolve all are in the top bar. */
+.snd-proposal-row{cursor:pointer; border-radius:var(--radius-md);}
+.snd-proposal-row:hover, .snd-proposal-row:focus-visible{background:var(--row-hover);}
+.snd-care-link{align-self:flex-start; padding:0; border:0; background:none; color:var(--fg-secondary); font:inherit; font-size:var(--text-sm); cursor:pointer;}
+.snd-care-link:hover{color:var(--fg-primary); text-decoration:underline;}
 .snd-care-done{display:flex; flex-direction:column; align-items:center; gap:var(--space-1); padding:var(--space-6) var(--space-4); text-align:center; color:var(--fg-secondary); border:1px dashed var(--border-strong); border-radius:var(--radius-lg);}
 .snd-care-done-title{color:var(--fg-primary); font-size:var(--text-lg); font-weight:var(--font-weight-regular);}
 .snd-care-done-mark{display:grid; place-items:center; width:44px; height:44px; margin-bottom:var(--space-2); border-radius:50%; color:var(--success); background:color-mix(in srgb, var(--success) 14%, transparent);}

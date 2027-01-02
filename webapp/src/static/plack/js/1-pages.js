@@ -188,11 +188,6 @@
     const words = UNIT_WORDS[item.unit] || UNIT_WORDS.pages;
     return all ? t("%(n)s of %(m)s", { n: d, m: tn(words[0], words[1], all) }) : tn(words[0], words[1], d);
   }
-  function bar(value) {
-    const fill = h("i");
-    fill.style.width = Math.max(2, Math.min(100, value * 100)) + "%";
-    return h("span", { class: "plk-bar", "aria-hidden": "true" }, fill);
-  }
   function sub(item) {
     const p = progress(item);
     if (p) return p.text;
@@ -200,10 +195,18 @@
     if (s) return [s.label, s.episodes ? t("%(n)s of %(m)s", { n: s.progress, m: s.episodes }) : ""].filter(Boolean).join(" · ");
     return [kindName(item.type), item.year].filter(Boolean).join(" · ");
   }
+  function scoreDot(item) {
+    if (!item.score) return null;
+    const top = lib.scale.top, v = Math.round(((item.score * top) / 100) * 10) / 10;
+    const said = t("Rated %(n)s of %(m)s", { n: number(v), m: top });
+    if (top === 3) return h("span", { class: "plk-score-dot is-face", title: said, "aria-label": said }, icon(moodOf(v)[0], ""));
+    return h("span", { class: "plk-score-dot", title: said, "aria-label": said }, top > 10 ? String(Math.round(v)) : number(v));
+  }
   function card(item, opts) {
     const o = opts || {};
-    const p = progress(item);
-    const art = h("span", { class: "plk-card-art" }, cover(item), o.pill && item.status ? h("span", { class: "plk-pill" }, word(item, item.status)) : null, p ? bar(p.value) : null);
+    // No progress bars on covers (István 2027-01-02): how far it got is said in words under the title, and the rating given
+    // sits in a small see-through circle in the cover's corner.
+    const art = h("span", { class: "plk-card-art" }, cover(item), o.pill && item.status ? h("span", { class: "plk-pill" }, word(item, item.status)) : null, scoreDot(item));
     return h("button", { type: "button", class: "plk-card", "data-uid": item.uid, draggable: "true", onclick: () => openItem(item.uid),
       ondragstart: (e) => { e.dataTransfer.setData("application/x-plack-entry", item.uid); e.dataTransfer.effectAllowed = "copy"; } },
       art, h("span", { class: "plk-card-title" }, item.title), h("span", { class: "plk-card-sub" }, o.sub ? o.sub(item) : sub(item)));
@@ -304,19 +307,23 @@
     let line = p ? p.text : sub(item);
     if (item.screen && item.screen.next && item.type !== "film" && item.screen.count > 1) line = t("S%(s)s · E%(e)s next", { s: item.screen.next.season || 1, e: item.screen.next.episode || "" });
     return h("div", { class: "plk-cont", role: "button", tabindex: "0", "data-uid": item.uid, onclick: () => openItem(item.uid), onkeydown: (e) => { if (e.key === "Enter") openItem(item.uid); } },
-      cover(item, 200), h("span", { class: "plk-cont-text" }, h("strong", {}, item.title), h("span", { class: "plk-card-sub" }, line), p ? bar(p.value) : null), playBtn);
+      cover(item, 200), h("span", { class: "plk-cont-text" }, h("strong", {}, item.title), h("span", { class: "plk-card-sub" }, line)), playBtn);
   }
+  // The book or show in hand (István 2027-01-02, his pick C): its cover, blurred and darkened, is the card's background; one
+  // round button as the next ones have, lined up with theirs; the card opens the entry.
   function heroCard(item, next) {
     const a = playerLink(item), p = progress(item);
     let line = p ? p.text : sub(item);
     if (item.screen && item.screen.next && item.type !== "film" && item.screen.count > 1) line = t("S%(s)s · E%(e)s next", { s: item.screen.next.season || 1, e: item.screen.next.episode || "" });
     const label = item.readable ? t("Continue reading") : SCREEN.has(item.type) ? t("Continue watching") : t("Go on with");
-    return h("section", { class: "plk-hero" },
-      h("button", { type: "button", class: "plk-hero-cover", "aria-label": item.title, onclick: () => openItem(item.uid) }, cover(item, 360)),
-      h("div", { class: "plk-hero-text" }, h("span", { class: "plk-hero-label" }, label), h("h2", {}, item.title),
-        h("span", { class: "plk-hero-sub" }, [item.authors.slice(0, 2).join(", "), line].filter(Boolean).join(" · ")), p ? bar(p.value) : null,
-        h("div", { class: "plk-hero-actions" }, a ? h("button", { type: "button", class: "btn primary", onclick: a.run }, icon(a.icon), a.label) : null,
-          h("button", { type: "button", class: "btn", onclick: () => openItem(item.uid) }, t("Details")))),
+    const playBtn = a ? h("button", { type: "button", class: "plk-play", title: a.label, "aria-label": a.label + ": " + item.title, onclick: (e) => { e.stopPropagation(); a.run(); } }, icon(a.icon)) : null;
+    return h("section", { class: "plk-hero", onclick: () => openItem(item.uid) },
+      h("span", { class: "plk-hero-bg", "aria-hidden": "true" }, cover(item, 200)),
+      h("div", { class: "plk-hero-main" },
+        h("button", { type: "button", class: "plk-hero-cover", "aria-label": item.title, onclick: (e) => { e.stopPropagation(); openItem(item.uid); } }, cover(item, 360)),
+        h("div", { class: "plk-hero-text" }, h("span", { class: "plk-hero-label" }, label), h("h2", {}, item.title),
+          h("span", { class: "plk-hero-sub" }, [item.authors.slice(0, 2).join(", "), line].filter(Boolean).join(" · "))),
+        playBtn),
       next.length ? h("div", { class: "plk-hero-next" }, next.map(continueCard)) : null);
   }
   function home() {
@@ -350,7 +357,7 @@
     if (inHand.length) parts.push(heroCard(inHand[0], inHand.slice(1)));
     // 1. A card per kind: how many, how many finished, the mean score; time read for books and episodes watched or chapters read
     //    by hand. A show tracked by season counts each season and film as one, as before they were joined, so a join changes
-    //    no figure (audit 2026-12-31). The bar under them is what is finished and in progress of all, never a goal.
+    //    no figure (audit 2026-12-31). No bar under them (István 2027-01-02: no progress bars in Tracker).
     const kinds = shownLists().filter((k) => kindCount(k));
     if (kinds.length) {
       const band = h("section", { class: "plk-stats", "aria-label": t("Figures") }, kinds.map((k) => {
@@ -365,14 +372,9 @@
         const unit = (mine.find((i) => i.unit && i.unit !== "none") || {}).unit;
         const COUNTED = { episodes: t("Episodes watched"), chapters: t("Chapters read"), volumes: t("Volumes read"), issues: t("Issues read"), hours: t("Hours played") };
         if (counted && COUNTED[unit]) figs.push([String(counted), COUNTED[unit]]);
-        const share = (n) => (units.length ? (n / units.length) * 100 : 0) + "%";
-        const bar = h("span", { class: "plk-stat-bar", role: "img", "aria-label": t("%(a)s finished, %(b)s in progress, of %(n)s", { a: finished, b: going, n: units.length }),
-          title: t("%(a)s finished, %(b)s in progress, of %(n)s", { a: finished, b: going, n: units.length }) },
-          styled(h("span", { class: "is-done" }), { width: share(finished) }), styled(h("span", { class: "is-going" }), { width: share(going) }));
         const card = h("a", { class: "plk-stat", href: "#/list/" + k },
           h("span", { class: "plk-stat-head" }, icon(LIST_ICON[k]), h("span", {}, kindName(k))),
-          h("span", { class: "plk-stat-figs" }, figs.map(([v, l]) => h("span", { class: "plk-stat-fig" }, h("strong", {}, v), h("small", {}, l)))),
-          bar);
+          h("span", { class: "plk-stat-figs" }, figs.map(([v, l]) => h("span", { class: "plk-stat-fig" }, h("strong", {}, v), h("small", {}, l)))));
         if (k === "book") call("mediaStats", { range: "all" }).then((st) => {
           if (st.seconds >= 3600) card.querySelector(".plk-stat-figs").append(h("span", { class: "plk-stat-fig" }, h("strong", {}, String(Math.round(st.seconds / 3600))), h("small", {}, t("Hours read"))));
         }).catch(() => {});
@@ -481,18 +483,9 @@
     const q = query.trim();
     const box = h("div", { class: "plk-found" });
     const parts = [box];
-    // Browse: discovery from the sources, the kinds as chips on top, a genre row for anime and manga.
-    {
-      const chip = (label, on, go, ic) => h("button", { type: "button", class: "plk-kind-chip", "aria-pressed": on ? "true" : "false", onclick: go }, ic ? icon(ic) : null, label);
-      const bar = h("div", { class: "plk-browse-kinds", role: "group", "aria-label": t("Kinds") }, chip(t("All"), !kind, () => change({ find: "", genre: "", year: "" })),
-        ...FIND_KINDS.map(([k, n]) => chip(t(n), kind === k && inView().includes(f.find), () => change({ find: k, genre: "", year: "" }), LIST_ICON[k])));
-      parts.unshift(heading(t("Browse")), bar);
-      if (kind === "anime" || kind === "manga") {
-        const genres = (browseKept.get(kind + "||") || {}).genres || ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Thriller"];
-        parts.splice(2, 0, h("div", { class: "plk-browse-kinds is-genres", role: "group", "aria-label": t("Genre") }, chip(t("Any genre"), !f.genre, () => change({ genre: "" })),
-          ...genres.map((g) => chip(t(g), f.genre === g, () => change({ genre: g })))));
-      }
-    }
+    // Browse: discovery from the sources. The kind and, for anime and manga, the genre are picked in the search bar's Filters
+    // and stand as chips in the field (István 2027-01-02), no chip rows on the page.
+    parts.unshift(heading(t("Browse")));
     // What you have, as cover cards, a plain line, then what the sources offer, leaving out what you already have (István
     // 2026-12-23: "just have a divider line between them", "keep them all in grid").
     const mine = q ? order(lib.items.filter((i) => matches(i, q)), "title") : [];
@@ -563,6 +556,8 @@
     }
     return parts;
   }
+  // The genres Browse offers for anime and manga: the source's own list once it answered.
+  const browseGenres = (kind) => (browseKept.get(kind + "||") || {}).genres || ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Thriller"];
   // The kinds the sources are asked for: the one picked in Filters, else all five.
   const inView = () => FIND_KINDS.map(([k]) => k);
   function findKinds() {
@@ -846,7 +841,7 @@
     author: (item) => h("td", {}, item.authors.slice(0, 2).join(", ")),
     kind: (item) => h("td", {}, kindName(item.type)),
     year: (item) => h("td", {}, item.year || ""),
-    progress: (item) => { const p = progress(item); return h("td", { class: "plk-td-progress" }, p ? [bar(p.value), h("small", {}, p.text)] : ""); },
+    progress: (item) => { const p = progress(item); return h("td", { class: "plk-td-progress" }, p ? h("small", {}, p.text) : ""); },
     rating: (item) => h("td", { class: "plk-line-rating" }, stars(rated(item))),
     started: (item) => h("td", {}, item.started_on || ""),
     finished: (item) => h("td", {}, item.finished_on || ""),

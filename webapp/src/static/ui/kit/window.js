@@ -245,6 +245,7 @@
             onclick: k.active ? null : async () => { swapping = true; if (await close()) { el.remove(); k.open({ swapped: true }); } else swapping = false; } }, icon(k.icon, "icon-sm"), k.label))));
       }
       put(body, o.body);
+      if (cd.longApart) cd.longApart(body); // a long text in a card of its own (rows.js)
       footer.style.display = "none"; // shown once something is put in it
       new MutationObserver(() => { footer.style.display = footer.childElementCount ? "" : "none"; }).observe(footer, { childList: true });
       if (o.footer) put(footer, o.footer);

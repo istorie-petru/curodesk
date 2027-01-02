@@ -80,8 +80,7 @@ def test_each_new_part_is_cleaned_and_keeps_only_what_it_may_hold():
 
 
 def test_my_details_fill_a_letter_sender_signature_and_logo(docs):
-    assert "My details" in docs.get("/settings/pdf-engine/documents").text
-    page = docs.get("/settings/pdf-engine/documents/me").text
+    page = docs.get("/settings/pdf-engine/details").text
     assert 'action="/documents/me"' in page and 'name="address"' in page and 'name="signature"' in page
     saved = docs.post("/documents/me", data={"author": "Ana Pop", "role": "Profesor", "organization": "Școala nr. 1", "address": "Str. Lungă 3\nGalați",
                                               "location": "Galați", "email": "ana@example.org"}, follow_redirects=False)

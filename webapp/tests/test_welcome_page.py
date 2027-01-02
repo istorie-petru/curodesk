@@ -30,3 +30,24 @@ def test_guide_page_and_demo_buttons(tmp_path):
             assert "Load the demo" in client.get("/welcome").text
         finally:
             app.dependency_overrides.clear()
+
+
+def test_welcome_leaves_the_avatar_menu_once_the_install_is_set_up(monkeypatch, tmp_path):
+    """István 2027-01-02: on a set-up install (a space or tag of the user's own) the avatar menu has no Welcome; /welcome still opens."""
+    from src import tags
+
+    monkeypatch.setenv("CC_DB_PATH", str(tmp_path / "c.sqlite"))
+    monkeypatch.setenv("CC_SKIP_AUTH", "1")
+    from src.main import create_app
+
+    def menu(client) -> str:
+        page = client.get("/settings").text
+        start = page.index('<cd-menu class="header-profile"')
+        return page[start:page.index("</cd-menu>", start)]
+
+    with TestClient(create_app()) as client:
+        assert 'href="/welcome"' in menu(client)
+        with db.connect(tmp_path / "c.sqlite") as c:
+            tags.add_tag(c, "History", "School")
+        assert 'href="/welcome"' not in menu(client) and 'href="/settings/backups"' in menu(client)
+        assert client.get("/welcome").status_code == 200

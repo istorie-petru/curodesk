@@ -48,3 +48,10 @@ def image(uid: str, size: int = 0, own: bool = False, conn=Depends(get_db)):
         return FileResponse(_run(art.thumbnail, conn, uid, size), headers=headers)
     path, mime = _run(art.file_of, conn, uid)
     return FileResponse(path, media_type=mime, headers=headers)
+
+
+@router.get("/pictures")
+def pictures(conn=Depends(get_db)):
+    """The collection for the hub's picture picker, signed in by the normal session (the hub's pages carry no API token): every
+    picture but those with a sensitive keyword, with the keywords that make them findable."""
+    return {"items": _run(art.items, conn, False)}

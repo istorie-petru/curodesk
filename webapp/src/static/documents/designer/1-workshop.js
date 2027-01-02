@@ -988,7 +988,7 @@
         onSelect: () => saveDefaults({ look: doc.look || {}, kind: kindOf() }, t("New documents of this kind start like this one.")) },
       { label: t(OWN[kindOf()]), icon: "rotate-ccw",
         onSelect: () => saveDefaults({ reset: true, kind: kindOf() }, t("Back to Texign's own defaults.")) },
-      { label: t("Defaults in Settings"), icon: "settings", onSelect: () => { location.href = "/settings/pdf-engine/documents"; } },
+      { label: t("Defaults in Settings"), icon: "settings", onSelect: () => { location.href = "/settings/pdf-engine"; } },
     ]);
   }
   $("[data-dd-pages]").addEventListener("click", (e) => { if (!e.target.closest("[data-part]")) showDocument(); });

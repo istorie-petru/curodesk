@@ -100,22 +100,21 @@ def client(tmp_path, monkeypatch):
 
 
 def test_nobody_reads_the_contract_without_signing_in(client):
-    for path in ("/docs", "/redoc", "/openapi.json", "/settings/connections/api", "/settings/connections/api/tasks", "/settings/connections/openapi.json"):
+    for path in ("/docs", "/redoc", "/openapi.json", "/settings/tools/openapi.json"):
         answer = client.get(path)
         assert answer.status_code in (302, 303, 307, 401, 404) and "listTasks" not in answer.text, path
     assert client.get("/api/v1/openapi.json").status_code == 401
 
 
-def test_the_reference_shows_every_area_and_what_a_call_answers(client):
+def test_the_wiki_reference_shows_every_area_and_what_a_call_answers(client):
+    """The reference is a wiki page now (scripts/api_wiki.py, István 2027-01-02); the signed-in browser keeps the OpenAPI download."""
+    page = api_reference.markdown()
+    for area in api_reference.areas().values():
+        assert f"\n## {area['name']}\n" in page, area["name"]
+    assert "### `GET /tasks`" in page and "title: text" in page
     client.post("/login", data={"username": "alice", "password": "s3cret-pass", "next": "/"}, headers={"Origin": "http://testserver"})
-    index = client.get("/settings/connections/api").text
-    for key in api_reference.areas():
-        assert f"/settings/connections/api/{key}" in index
-        assert client.get(f"/settings/connections/api/{key}").status_code == 200, key
-    tasks = client.get("/settings/connections/api/tasks").text
-    assert 'id="listTasks"' in tasks and "title: text" in tasks
-    assert client.get("/settings/connections/api/nothing").status_code == 303
-    assert json.loads(client.get("/settings/connections/openapi.json").text)["paths"]["/api/v1/tasks"]
+    assert client.get("/settings/connections/api").status_code == 404
+    assert json.loads(client.get("/settings/tools/openapi.json").text)["paths"]["/api/v1/tasks"]
     assert client.get("/docs").status_code == client.get("/openapi.json").status_code == 404
 
 

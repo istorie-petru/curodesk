@@ -38,6 +38,9 @@ CONTACTED = {
     "lrclib.net": "Music: synced lyrics (lrclib)",
     "api.dictionaryapi.dev": "Reader: the meaning of a word",
     "en.wiktionary.org": "Reader: the meaning of a word (Wiktionary)",
+    "m.webtoons.com": "Feeds: a Webtoons series' whole episode list, only for a feed whose Details ask for every episode",
+    "www.webtoons.com": "Feeds: a Webtoons episode's page for all its pictures, only for a feed whose Details ask for every episode",
+    "webtoon-phinf.pstatic.net": "Feeds: the pictures of a Webtoons episode, only for a feed whose Details ask for every episode",
     "relays.syncthing.net": "Sync: Syncthing's relays, only when sync reaches from anywhere",
 }
 

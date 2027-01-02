@@ -147,7 +147,6 @@
   const selected = new Set();
   const bar = document.getElementById("bulk-actions-bar");
   const countEl = document.getElementById("bulk-count");
-  const actionsSlot = bar ? bar.closest(".page-header-narrow-actions") : null;
   let lastClickedIdx = null;
 
   function checkboxRow(cb) {
@@ -176,10 +175,8 @@
     if (selected.size > 0) {
       bar.style.display = "flex";
       countEl.textContent = `${selected.size} selected`;
-      if (actionsSlot) actionsSlot.classList.add("has-visible-bulk-bar");
     } else {
       bar.style.display = "none";
-      if (actionsSlot) actionsSlot.classList.remove("has-visible-bulk-bar");
       if (countEl) countEl.textContent = "";
     }
   }

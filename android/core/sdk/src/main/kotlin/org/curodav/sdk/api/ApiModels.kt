@@ -1322,6 +1322,7 @@ data class FeedCollection(
     val name: String = "",
     val icon: String = "",
     val keywords: List<String> = emptyList(),
+    val kinds: List<String> = emptyList(),
     val sources: List<String> = emptyList(),
     val by_keyword: List<String> = emptyList(),
     val new: Long = 0,
@@ -4051,6 +4052,49 @@ data class PlaylistBody(
     val rules: MusicRulesBody? = null,
     val tracks: List<String>? = null,
     val uid: String? = null,
+)
+
+/** A podcast's episode (feature feeds.podcasts); `show` is the uid of its podcast. `duration` and `position` are seconds; the place goes back to 0 once heard to the end. `new`: it still calls for attention; `read` and `played` come together by hearing it. */
+@Serializable
+data class PodcastEpisode(
+    val uid: String = "",
+    val show: String = "",
+    val show_title: String = "",
+    val title: String = "",
+    val link: String = "",
+    val published: String = "",
+    val summary: String = "",
+    val audio_type: String = "",
+    val audio_bytes: Long = 0,
+    val duration: Long = 0,
+    val position: Long = 0,
+    val played: Boolean = false,
+    val new: Boolean = false,
+    val read: Boolean = false,
+    val starred: Boolean = false,
+    val heard_at: String = "",
+    val has_audio: Boolean = false,
+)
+
+@Serializable
+data class PodcastEpisodeBody(
+    val played: Boolean? = null,
+    val new: Boolean? = null,
+    val starred: Boolean? = null,
+)
+
+/** `next` is what `before` takes for the page after this one, empty at the end. */
+@Serializable
+data class PodcastEpisodes(
+    val items: List<PodcastEpisode> = emptyList(),
+    val next: String = "",
+)
+
+@Serializable
+data class PodcastPlaceBody(
+    val position: Double,
+    val duration: Double? = null,
+    val ended: Boolean? = null,
 )
 
 @Serializable

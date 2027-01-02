@@ -3296,6 +3296,7 @@ try {
             onclick: k.active ? null : async () => { swapping = true; if (await close()) { el.remove(); k.open({ swapped: true }); } else swapping = false; } }, icon(k.icon, "icon-sm"), k.label))));
       }
       put(body, o.body);
+      if (cd.longApart) cd.longApart(body); // a long text in a card of its own (rows.js)
       footer.style.display = "none"; // shown once something is put in it
       new MutationObserver(() => { footer.style.display = footer.childElementCount ? "" : "none"; }).observe(footer, { childList: true });
       if (o.footer) put(footer, o.footer);
@@ -4501,6 +4502,22 @@ try {
       if (!box.placeholder && !box.closest(".multiselect, .dtf, cd-date-field, cd-time-field, cd-date-time-field") && !box.readOnly) box.placeholder = tr("Add");
     });
   };
+  // A text of several lines stands apart from the table (István 2027-01-02: "separate it from the table"): a long text row that
+  // shares a card with other rows moves into a card of its own, right after, with its label as the card's heading, as Notes
+  // already had. Hidden or unset, its card hides with it (style/4 "The long text row").
+  cd.longApart = (root) => {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll(".vi-row.vf-row-text").forEach((row) => {
+      const box = row.parentElement;
+      if (!box || row.closest("template") || box.matches(".vi-apart") || ![...box.children].some((c) => c !== row && c.matches(".vi-row"))) return;
+      const label = row.querySelector(":scope > .vi-k");
+      const group = box.parentElement && box.parentElement.matches(".vi-group") ? box.parentElement : box;
+      const card = h("div", { class: box.className + " vi-apart" });
+      const made = h("div", { class: "vi-group vi-apart-group" }, h("div", { class: "settings-window-title", role: "heading", "aria-level": "2" }, label ? label.textContent.trim() : ""), card);
+      group.after(made);
+      card.append(row);
+    });
+  };
   // Every open row under `root`; a line of a row that opens into several has no words of its own.
   cd.quietAll = (root) => root.querySelectorAll(".vf-inline").forEach((host) => {
     if (host.closest("template")) return;
@@ -4571,6 +4588,7 @@ try {
       if (cell) this.removeAttribute("label");
       else {
         this.classList.add("vi-row");
+        if (this.opt("edit") === "long") this.classList.add("vi-row-long"); // a text of several lines: its label above it (style/4 "The long text row")
         const key = this.opt("key");
         if (key) this.dataset.key = key;
         this.replaceChildren(face(), host);
@@ -5048,6 +5066,9 @@ try {
     // A click anywhere in an open row or line, its label included, lands in its input: a box takes the cursor, a list opens.
     const line = e.target.closest && e.target.closest(".vf-part, .vf-row.is-open");
     if (line && !e.target.closest("a, button, input, textarea, label, .multiselect, .md-field, .switch, cd-look")) {
+      // A long text written in the compact editor (md_field.js): its hidden box is not the place, the editor is.
+      const md = [...line.querySelectorAll("textarea.md-source")].find((a) => a.mdField && !a.closest(".multiselect-panel, .parts-panel") && a.nextElementSibling && a.nextElementSibling.getClientRects().length);
+      if (md) { md.mdField.focus(); return; }
       const box = [...line.querySelectorAll(BOXES + ", .dtf-input, .multiselect-trigger, .parts-trigger")].find((b) => !b.closest(".multiselect-panel, .parts-panel, [hidden]") && b.getClientRects().length);
       if (box && box.matches(".multiselect-trigger, .parts-trigger, .dtf-input")) box.click(); else if (box) box.focus();
       return;
@@ -5237,11 +5258,12 @@ try {
   document.addEventListener("cc-modal-content", (e) => {
     const root = e.detail && e.detail.root;
     if (!root) return;
+    cd.longApart(root);
     hideEmptyRows(root);
     openNewRows(root);
     cd.quietAll(root);
   });
-  const ready = () => { openNewRows(document); cd.quietAll(document); };
+  const ready = () => { cd.longApart(document); openNewRows(document); cd.quietAll(document); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready); else ready();
 
   // The title is the window's heading: a form marked data-vf-title-heading hides its Title row and lets the heading be typed
@@ -5722,7 +5744,11 @@ try {
   let pictures = null;
   function collection() {
     if (!pictures) {
-      pictures = window.CurodavApi.open("pineart").artCollection().then((raw) => {
+      // The web apps (Music, Library...) read it through their API client; the hub's pages have none and ask /pineart/pictures, behind
+      // the normal sign-in, which leaves the sensitive pictures out itself.
+      const read = window.CurodavApi ? window.CurodavApi.open("pineart").artCollection()
+        : fetch("/pineart/pictures", { credentials: "same-origin" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+      pictures = read.then((raw) => {
         const sensitive = new Set((raw.keywords || []).filter((k) => k.sensitive).map((k) => k.name.toLowerCase()));
         return (raw.items || []).filter((i) => !(i.tags || []).some((tag) => sensitive.has(tag.toLowerCase())))
           .sort((a, b) => String(b.added_at || "").localeCompare(String(a.added_at || "")));
@@ -5843,41 +5869,52 @@ try {
     }
     wire() {
       const at = (s) => this.querySelector(s);
-      const upload = at("[data-picker-upload]"), box = at("[data-picker]"), grid = at(".picker-grid"), empty = at(".picker-empty"), more = at("[data-picker-more]"), fit = at("[data-picker-fit]"), search = at("cd-search-field");
+      const upload = at("[data-picker-upload]"), box = at("[data-picker]"), grid = at(".picker-grid"), empty = at(".picker-empty"), moreBtn = at("[data-picker-more]"), fit = at("[data-picker-fit]"), search = at("cd-search-field");
       const ratio = parseFloat(this.getAttribute("ratio")) || 0;
       columns(grid);
-      let cursor = "", timer = 0, turn = 0;
+      // The pictures come from the collection read once a page (as for the ⋯ menu's "Choose from Art…"), searched and filtered by
+      // shape here: the old /picker/list route did not come over from Curodav, so every press of the Art tab failed.
+      let all = null, shown = [], drawn = 0, timer = 0;
       const show = (name) => {
         this.querySelectorAll("[data-picker-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.pickerTab === name)));
         upload.hidden = name !== "upload";
         box.hidden = name === "upload";
-        if (name === "pineart") { load(false); search.querySelector("input").focus(); }
+        if (name === "pineart") { load(); search.querySelector("input").focus(); }
       };
-      const pick = async (p) => {
-        try { await take(upload.querySelector('input[type="file"]'), "/picker/" + encodeURIComponent(p.uid) + "?w=2400", p.title); show("upload"); } catch (e) { failed(tr("That picture could not be loaded")); }
+      const pick = async (p, button) => {
+        button.disabled = true;
+        try { await take(upload.querySelector('input[type="file"]'), imageUrl(p, 1600), p.title); show("upload"); } catch (e) { failed(tr("That picture could not be loaded")); } finally { button.disabled = false; }
       };
-      const load = async (append) => {
-        const mine = ++turn;
-        if (!append) { grid.replaceChildren(); cursor = ""; }
-        const q = new URLSearchParams({ q: search.value.trim(), cursor, limit: "48" });
-        if (ratio && fit.getAttribute("aria-pressed") === "true") q.set("fit", String(ratio));
-        try {
-          const resp = await fetch("/picker/list?" + q, { credentials: "same-origin" });
-          if (!resp.ok) throw new Error(resp.status);
-          const got = await resp.json();
-          if (mine !== turn) return;
-          grid.append(...got.items.map((p) => card(p, "picker-tile", "/picker/" + p.uid + "?w=480", () => pick(p), { role: "option" })));
-          cursor = got.next;
-          more.hidden = !got.next;
-          grid.append(more); // at the end of the deck, so scrolling to it brings the next ones
-          empty.hidden = grid.children.length > 0;
-        } catch (e) { failed(tr("Your pictures could not be loaded")); }
+      // A picture suits the shape when it crops to it without losing most of it: within half as much again either way, and for a very
+      // wide shape (a banner) any picture clearly wider than tall (old Curodav's art_images.fitting).
+      const suits = (p) => {
+        if (!p.width || !p.height) return true;
+        const r = p.width / p.height;
+        return ratio >= 2 ? r >= 1.3 : r >= ratio / 1.5 && r <= ratio * 1.5;
+      };
+      const more = () => {
+        shown.slice(drawn, drawn + STEP).forEach((p) => moreBtn.before(card(p, "picker-tile", imageUrl(p, 480), (b) => pick(p, b), { role: "option" })));
+        drawn += STEP;
+        moreBtn.hidden = drawn >= shown.length;
+      };
+      const draw = () => {
+        const words = fold(search.value).split(/\s+/).filter(Boolean);
+        const shape = ratio && fit.getAttribute("aria-pressed") === "true";
+        shown = (all || []).filter((p) => (!shape || suits(p)) && (!words.length || words.every((w) => fold([p.title, ...(p.tags || [])].join(" ")).includes(w))));
+        grid.replaceChildren(moreBtn);
+        drawn = 0;
+        empty.hidden = shown.length > 0;
+        more();
+      };
+      const load = async () => {
+        if (all) { draw(); return; }
+        try { all = await collection(); draw(); } catch (e) { failed(tr("Your pictures could not be loaded")); }
       };
       this.querySelectorAll("[data-picker-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.pickerTab)));
-      fit.addEventListener("click", () => { fit.setAttribute("aria-pressed", String(fit.getAttribute("aria-pressed") !== "true")); load(false); });
-      more.addEventListener("click", () => load(true));
-      new IntersectionObserver((seen) => { if (seen[0].isIntersecting && !more.hidden) load(true); }, { root: grid, rootMargin: "200px" }).observe(more); // more come as the list scrolls
-      search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(false), 250); });
+      fit.addEventListener("click", () => { fit.setAttribute("aria-pressed", String(fit.getAttribute("aria-pressed") !== "true")); draw(); });
+      moreBtn.addEventListener("click", more);
+      new IntersectionObserver((seen) => { if (seen[0].isIntersecting && !moreBtn.hidden) more(); }, { root: grid, rootMargin: "200px" }).observe(moreBtn); // more come as the list scrolls
+      search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
       search.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
     }
   });
@@ -5967,14 +6004,20 @@ try {
     });
   });
 
+  // One small bar floating over the foot of the page, as in Sound: how many, the actions, a line, then × to clear (István
+  // 2027-01-02: never text in the header bar). The page puts it after its list, outside the header.
   cd.define("bulk-bar", class extends cd.Element {
     build() {
       const p = this.getAttribute("prefix") + "-bulk-";
       const button = (what, label, glyph, kind) => h("button", { type: "button", id: p + what, class: "btn " + (kind || "ghost") + " btn-sm btn-icon-only", title: label, "aria-label": label }, icon(glyph), h("span", { class: "btn-label" }, label));
-      this.classList.add("bulk-actions-bar");
+      this.classList.add("bulk-actions-bar", "selection-bar");
       this.id = p + "bar";
-      this.replaceChildren(...[button("clear", tr("Clear"), "x"), this.getAttribute("merge") && button("merge", this.getAttribute("merge"), "git-pull-request"),
-        this.flag("edit") && button("edit", tr("Edit"), "edit"), button("delete", this.getAttribute("delete") || tr("Delete"), "trash", "danger")].filter(Boolean));
+      this.setAttribute("role", "toolbar");
+      this.setAttribute("aria-label", tr("Selected"));
+      this.replaceChildren(...[h("span", { id: p + "count", class: "bulk-count", "aria-live": "polite" }),
+        this.getAttribute("merge") && button("merge", this.getAttribute("merge"), "git-pull-request"),
+        this.flag("edit") && button("edit", tr("Edit"), "edit"), button("delete", this.getAttribute("delete") || tr("Delete"), "trash", "danger"),
+        h("span", { class: "selection-sep" }), button("clear", tr("Clear the selection"), "x")].filter(Boolean));
     }
   });
 
@@ -7307,11 +7350,13 @@ try {
     let w = null;
     const take = (files, skipped) => { if (!files.length && !skipped) return; w.close(true); o.onFiles(files, skipped || 0); };
     box.onFiles = (files, skipped) => take(box.input.ccFiles || files, skipped); // a dropped folder keeps where each file sat
-    const folder = o.folders ? h("button", { type: "button", class: "btn ghost upload-folder", onclick: async () => {
+    // No buttons in the body (István 2027-01-02): the drop zone is the body, choosing a whole folder sits in the footer.
+    const folder = o.folders ? h("button", { type: "button", class: "btn upload-folder", onclick: async () => {
       const all = await cd.chooseFiles({ accept: o.accept, folder: true });
       if (all.length) take(all, 0);
-    } }, icon("folder"), " ", tr("Upload a folder")) : null;
-    w = cd.window({ title: o.title, kind: "upload", kinds: o.kinds, swapped: o.swapped, body: [box, folder], cancel: tr("Cancel") });
+    } }, icon("folder"), " ", tr("Choose a folder")) : null;
+    w = cd.window({ title: o.title, kind: "upload", kinds: o.kinds, swapped: o.swapped, body: [box],
+      footer: [h("button", { type: "button", class: "btn ghost", onclick: () => w.close() }, tr("Cancel")), h("span", { class: "spacer" }), folder] });
     requestAnimationFrame(() => box.input.focus({ preventScroll: true }));
     return w;
   };

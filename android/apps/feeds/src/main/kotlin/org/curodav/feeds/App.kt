@@ -71,12 +71,21 @@ import org.curodav.sdk.api.FeedItem
 import org.curodav.sdk.api.FeedSource
 import org.curodav.sdk.api.FeedLink
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun FeedsApp(shell: Shell, model: FeedsViewModel) {
     AskForNotifications()
     val state by model.state.collectAsState()
     val alerts = rememberCurodavAlerts()
     LaunchedEffect(shell.message) { shell.message?.let { alerts.show(it); model.clearMessage() } }
+    val listening = state.can("feeds.podcasts")
+    val now by Listening.now.collectAsState()
+    val failed by Listening.failed.collectAsState()
+    val appContext = LocalContext.current
+    // Joins an episode already playing, so its bar shows when the app is opened again.
+    LaunchedEffect(listening) { if (listening) Listening.connect(appContext) }
+    LaunchedEffect(failed) { if (failed.isNotEmpty()) { alerts.show(tr(R.string.the_episode_did_not_play)); Listening.failed.value = "" } }
+    val pictured = { show: String -> state.kept.sources.firstOrNull { it.uid == show }?.has_picture == true }
     val root = shell.screens.isEmpty()
     org.curodav.design.CurodavBackHandler(enabled = !root || shell.tab != Tab.Articles || shell.source.isNotEmpty() || shell.collection.isNotEmpty()) { model.back() }
     // Wide screens: a rail on the left instead of the bottom bar (design-system Adaptive.kt).
@@ -89,6 +98,7 @@ fun FeedsApp(shell: Shell, model: FeedsViewModel) {
         snackbarHost = { CurodavAlertHost(alerts) },
         bottomBar = {
             Column(if (root) Modifier else Modifier.navigationBarsPadding()) {
+                if (root && listening) ListenBar(now, pictured(now.showUid), model)
                 val away by org.curodav.sdk.ServerReach.unreachable.collectAsState()
                 if (root && (state.offline || away || state.syncing || state.needsPairing)) CurodavStatusStrip(state.offline, syncing = state.syncing, waiting = state.waiting,
                     offlineText = state.page.offlineText, onRetry = model::refresh)
@@ -110,13 +120,14 @@ fun FeedsApp(shell: Shell, model: FeedsViewModel) {
             Modifier.padding(pad).fillMaxSize(), order = { it.first.ordinal }) { (tab, screens) ->
             when (val screen = screens.lastOrNull()) {
                 null -> when (tab) {
-                    Tab.Articles -> ArticlesTab(shell, state, model)
+                    Tab.Articles -> ArticlesTab(shell, state, model, now)
                     Tab.Feeds -> FollowingTab(state, shell.working, model)
                     Tab.Links -> LinksTab(state, shell.working, model)
                 }
                 is Screen.Reader -> ReaderScreen(state.items.firstOrNull { it.uid == screen.uid }, state, model)
                 is Screen.Pictures -> PicturesScreen(state.items.firstOrNull { it.uid == screen.uid }, screen.start, state, model)
                 is Screen.Pages -> PagesScreen(state.items.firstOrNull { it.uid == screen.uid }, state, model)
+                Screen.Player -> PlayerScreen(now, state.kept.episodes.firstOrNull { it.uid == now.uid }, pictured(now.showUid), model)
                 Screen.Settings -> SettingsScreen(shell, model)
                 Screen.About -> AboutScreen(shell, model)
             }
@@ -127,11 +138,15 @@ fun FeedsApp(shell: Shell, model: FeedsViewModel) {
 }
 
 @Composable
-private fun ArticlesTab(shell: Shell, state: FeedsState, model: FeedsViewModel) {
+private fun ArticlesTab(shell: Shell, state: FeedsState, model: FeedsViewModel, now: Now) {
     val context = LocalContext.current
     val sources = state.kept.sources
     val collection = state.kept.collections.firstOrNull { it.uid == shell.collection }
-    val shown = Format.visible(state.items, shell.show.name, shell.source, collection?.let { Kinds.members(it) }, shell.query)
+    val members = collection?.let { Kinds.members(it) }
+    // A podcast's episodes stand among the articles, by the day they came out, as in a collection on the web.
+    val episodes = if (state.can("feeds.podcasts")) org.curodav.feeds.data.Episodes.visible(state.kept.episodes, shell.show.name, shell.source, members, shell.query) else emptyList()
+    val shown: List<Any> = (Format.visible(state.items, shell.show.name, shell.source, members, shell.query).map { it.published to it } + episodes.map { it.published to it })
+        .sortedByDescending { it.first }.map { it.second }
     val title = when { shell.source.isNotEmpty() -> sources.firstOrNull { it.uid == shell.source }?.title.orEmpty(); collection != null -> collection.name; else -> tr(R.string.articles) }
     val inner = shell.source.isNotEmpty() || shell.collection.isNotEmpty()
     val segments: @Composable () -> Unit = {
@@ -160,8 +175,11 @@ private fun ArticlesTab(shell: Shell, state: FeedsState, model: FeedsViewModel) 
                     shell.show == Show.Saved -> CurodavEmpty(Icons.Filled.BookmarkBorder, tr(R.string.articles_you_save_show_here))
                     else -> CurodavEmpty(Icons.Filled.RssFeed, tr(R.string.no_articles_yet))
                 } }
-                items(shown, key = { it.uid }) { item ->
-                    ItemRow(item, { model.open(item.uid) { openPage(context, it) } }, { model.mark(item.uid, starred = !item.starred) }, model)
+                items(shown, key = { if (it is FeedItem) it.uid else "e" + (it as org.curodav.sdk.api.PodcastEpisode).uid }) { entry ->
+                    when (entry) {
+                        is FeedItem -> ItemRow(entry, { model.open(entry.uid) { openPage(context, it) } }, { model.mark(entry.uid, starred = !entry.starred) }, model)
+                        is org.curodav.sdk.api.PodcastEpisode -> EpisodeRow(entry, now.uid == entry.uid && now.playing, sources.firstOrNull { it.uid == entry.show }?.has_picture == true, model)
+                    }
                     HorizontalDivider()
                 }
             }

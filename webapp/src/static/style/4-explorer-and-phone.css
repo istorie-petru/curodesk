@@ -245,7 +245,6 @@ main.explorer-page > .explorer{flex:1 1 auto; min-height:0; grid-template-rows:m
 .explorer-view-switch{color:var(--fg-primary); text-decoration:none; border-radius:var(--radius-sm); padding:6px var(--space-2);}
 .explorer-view-switch:hover{background:var(--row-hover); text-decoration:none;}
 .explorer-view-switch.active .explorer-view-state{color:var(--accent);}
-.explorer-rsb-row{width:100%; border:0; background:none; font:inherit; cursor:pointer; text-align:start;}  /* the sidebar's toggle, a row of the View menu (FR-3) */
 .explorer-view-panel .explorer-filters{display:flex; flex-wrap:wrap; gap:var(--space-2);}
 .explorer-selection{position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2); margin-bottom:var(--space-2);
   background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius-md); box-shadow:var(--elevation-1);}
@@ -497,19 +496,6 @@ html[data-explorer-size="l"] .explorer-tile-art{height:168px;}
 .page-header-region .page-header-narrow .page-header-narrow-back:hover{background:var(--hdr-glass-hover);}
 .page-header-narrow.has-banner .page-header-narrow-back{color:#fff;}
 /* Sync window (templates/settings_library_sync_modal.html): three numbered steps, each a compact block. */
-.sync-steps{list-style:none; margin:var(--space-3) 0 0; padding:0; display:grid; gap:var(--space-2);}
-.sync-step{display:grid; grid-template-columns:26px minmax(0, 1fr); gap:var(--space-3); padding:var(--space-3); border:1px solid var(--separator); border-radius:var(--radius-md); background:var(--bg-elevated);}
-.sync-step-n{width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:var(--text-sm); font-weight:var(--font-weight-regular); background:var(--bg-secondary); color:var(--fg-secondary);}
-.sync-step.is-done .sync-step-n{background:var(--accent-subtle); color:var(--accent);}
-.sync-step-body{display:grid; gap:6px; min-width:0;}
-.sync-step-title{font-weight:var(--font-weight-regular); line-height:26px;}
-.sync-step-row{display:flex; align-items:center; gap:var(--space-2); min-width:0; margin:0;}
-.sync-step-name{font-size:var(--text-sm); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.sync-step-meta{font-size:var(--text-sm); color:var(--fg-tertiary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.sync-step-wait{font-size:var(--text-sm); color:var(--fg-tertiary);}
-.sync-device-id{font-size:12px; padding:4px 8px; border-radius:var(--radius-sm); background:var(--bg-secondary); min-width:0; overflow-wrap:anywhere;}
-.sync-dot{width:8px; height:8px; border-radius:50%; flex:none; background:var(--fg-tertiary);}
-.sync-dot.is-on{background:var(--tag-green-fg, #2e9d5b);}
 
 /* Settings pages (base.html adds .settings-page under /settings): one centred column of rounded cards, a quiet
    section title above each card and an icon badge before a row's label (_settings_rows.html, icon_name). */
@@ -546,8 +532,6 @@ button.settings-link-row{width:100%; background:none; border:0; border-radius:0;
   .settings-link-row > .icon:last-child{margin-left:0;}
 }
 .settings-field-row .settings-field-hint{overflow-wrap:anywhere; white-space:normal;}   /* a long hint wraps, never spills past its row (CQ-9) */
-#connections-sync > .card{margin-bottom:0;}
-#connections-sync .sync-steps{margin:var(--space-2) 0 var(--space-3);}
 /* The pairing window (settings_pair_modal.html): the QR code, then Open and Copy. */
 .pair-qr svg{width:14rem; margin:var(--space-2) auto; border-radius:var(--radius-sm);}
 .pair-actions{display:flex; gap:var(--space-2); justify-content:center; flex-wrap:wrap;}
@@ -762,11 +746,15 @@ input.explorer-cell-input{width:100%; min-height:0; height:26px; padding:0 4px; 
   box-shadow:inset 0 0 0 2px var(--accent);}
 .explorer-page:has(.book-bar) .explorer-list, .explorer-page:has(.book-bar) .explorer-info{padding-bottom:calc(var(--music-player-h) + var(--space-5));}
 
-/* The bulk bar: the music player's floating card at the foot of the folder, while something is selected. */
-.book-bar{position:fixed; z-index:39; bottom:var(--space-3); left:calc(50% + 26px); transform:translateX(-50%); height:var(--music-player-h); display:flex; align-items:center; gap:var(--space-1);
-  padding:0 var(--space-3); background:var(--bg-elevated); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--elevation-2, var(--elevation-1)); white-space:nowrap;}
-.book-bar-count{font-size:var(--text-sm); color:var(--fg-secondary); min-width:7.5em;}
-.book-bar-sep{width:1px; height:24px; background:var(--separator); margin:0 var(--space-1);}
+/* The bulk bar: the same small pill as Sound's and every other selection (István 2027-01-02), floating at the foot of the
+   folder while something is selected. */
+.book-bar{position:fixed; z-index:39; bottom:var(--space-5); left:calc(50% + 26px); transform:translateX(-50%); display:flex; align-items:center; gap:2px;
+  width:max-content; max-width:calc(100% - 24px); padding:4px 6px 4px 14px; background:var(--bg-elevated); border:1px solid var(--separator); border-radius:99px;
+  box-shadow:0 4px 14px rgb(0 0 0 / .12); white-space:nowrap;}
+@media (min-width:721px){ html[data-sidebar-expanded] .book-bar{left:calc(50% + var(--nav-w) / 2);} }
+.book-bar .icon-btn{border-radius:50%;}
+.book-bar-count{font-size:var(--text-sm); color:var(--fg-secondary); margin-right:8px;}
+.book-bar-sep{width:1px; height:20px; background:var(--separator); margin:0 4px;}
 .book-bar .icon-btn:disabled{opacity:.35; cursor:default;}
 body:has(#music-player:not([hidden])) .book-bar{bottom:calc(var(--space-3) * 2 + var(--music-player-h));}
 body:has(#music-player:not([hidden])) .explorer-page:has(.book-bar) .explorer-list{padding-bottom:calc(var(--music-player-h) * 2 + var(--space-6));}
@@ -797,7 +785,7 @@ html[data-explorer-size="l"] .explorer-grid.explorer-pictures{columns:280px;}
 .picture-view{display:block; max-width:100%; max-height:calc(100dvh - 220px); margin:0 auto; border-radius:var(--radius-sm);}
 @media (max-width:760px){
   .explorer-books .explorer-col{display:none !important;}
-  .book-bar{left:50%; gap:0; padding:0 var(--space-2);}
+  .book-bar{left:50%; gap:0; padding:4px 4px 4px 10px;}
   .book-bar-count{min-width:0;}
 }
 
@@ -891,6 +879,16 @@ main.explorer-page .explorer-info-title{text-align:center; justify-content:cente
 .modal:has(.modal-body [data-modal-full]) .modal-header > .modal-header-menu{right:84px;}
 .modal:has(.modal-body [data-modal-full]) .modal-header:has(> .modal-header-menu){padding-right:120px;}
 #modal-overlay.is-docked .modal-header > .modal-header-menu{top:16px;}
+/* A heading with a second line (a contact's or an organisation's window) keeps its ⋯ in the heading row, where it stood centred on
+   both lines, lower than the × (István 2027-01-02): it takes the ×'s line instead, in a window and in the docked panel. */
+#modal-dialog .detail-heading-row > .modal-header-menu{position:absolute; top:12px; right:48px; z-index:2;}
+/* The docked panel is a right sidebar, so its head reads as every side panel's (.cd-side-head, István 2027-01-02): ⋯ and × side by
+   side as one pair, on the line of the picture and the title, not floating apart at the top. */
+#modal-overlay.is-docked #modal-dialog .detail-header-inner{position:static;}
+#modal-overlay.is-docked #modal-dialog .detail-heading-row > .modal-header-menu, #modal-overlay.is-docked #modal-dialog:has(.detail-heading-row > .modal-header-menu) .modal-close{top:22px;}
+#modal-overlay.is-docked #modal-dialog .detail-heading-row > .modal-header-menu{right:44px;}
+#modal-overlay.is-docked #modal-dialog .detail-heading-row:has(> .modal-header-menu){padding-right:24px;}
+#modal-dialog .detail-heading-row:has(> .modal-header-menu){padding-right:40px;} /* the title stops before the ⋯ */
 .detail-heading-row .modal-header-menu{margin:0;}
 .detail-header-inner .detail-heading-row .action-menu-trigger{color:#fff;}
 .settings-window-card.vi-rows .vi-row:last-child{border-bottom:0;}
@@ -1646,6 +1644,28 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .vf-row-text :is(.vf-v, .vf-inline .md-field) :is(p, li){line-height:1.55;}
 .vf-row-text .vf-inline .md-field{--nb-min-height:1.55em; min-height:0; padding:0; border:0;} /* through the variable: the editor's own rule (notebook_tiptap.css) names an id, so a plain min-height here lost and every box stood three lines high */
 .vf-row-text .vf-inline .md-field .tiptap{min-height:1.55em; height:auto; max-height:60vh; overflow-y:auto; padding:0; margin:0;}
+/* ---- The long text row (István 2027-01-02: "multiple rows text inputs need to have a deliberate view"; the old one showed a
+   "Start writing..." line with no label, and a long word pushed the whole window sideways once written) ----
+   One look for every text of several lines (Description, Notes, About, Lyrics), shown or written: its label on a line of its own at
+   the top, the text under it across the whole row, in the same size, line height, left edge and padding either way, so a click shows
+   only the caret (the rule of 2026-12-22, choice A). Words break at the row's edge instead of widening it; past twelve lines the text
+   scrolls inside, open or shut. A row alone in its section (Notes) has the section's heading for a label. */
+.vi-row:is(.vf-row-text, .vi-row-long){grid-template-columns:minmax(0, 1fr); align-items:start; row-gap:2px; min-height:0; padding:10px 0 12px;}
+.vi-row:is(.vf-row-text, .vi-row-long) > .vi-k{display:flex; grid-column:1; grid-row:1; min-height:20px; font-size:var(--text-sm);}
+.vi-row.vf-row-text:only-child > .vi-k{display:none;}
+.vi-apart-group:not(:has(.vi-row:not([hidden], .is-unset))){display:none;} /* its row hidden or waiting in Add a detail */
+.vi-row.vf-row-text > :is(.vf-v, .vf-inline){grid-column:1; grid-row:2; min-width:0; min-height:1.55em; margin:0; padding:0;}
+.vi-row.vf-row-text.is-open > .vf-v{display:none;}
+.vi-row.vi-row-long > .vi-v, .vi-row.vi-row-long > .vi-v.is-editing{grid-column:1; grid-row:2; display:block; min-width:0; min-height:calc(1.55em + 8px); margin:0 calc(var(--space-2) * -1); padding:4px var(--space-2);}
+.vi-row.vi-row-long > .vi-v.is-editing{background:none;}
+.vi-row:is(.vf-row-text, .vi-row-long) :is(.vf-inline, .vi-display, .vi-edit, .field, .md-field, .md-live, .tiptap, p, li, textarea, .vi-text){min-width:0; max-width:100%; overflow-wrap:anywhere;}
+.vi-row:is(.vf-row-text, .vi-row-long) :is(.md-view, .vi-text, .detail-text){display:block; font-size:var(--text-base); line-height:1.55; white-space:pre-wrap;}
+.vi-row:is(.vf-row-text, .vi-row-long) .md-view{white-space:normal;}
+.vi-row:is(.vf-row-text, .vi-row-long) textarea:not([hidden]){display:block; width:100%; margin:0; padding:0 !important; border:0; font:inherit; font-size:var(--text-base); line-height:1.55; field-sizing:content; min-height:1.55em !important; resize:none;}
+.vi-row:is(.vf-row-text, .vi-row-long) :is(.vi-display, textarea:not([hidden]), .vf-inline .md-field .tiptap.tiptap){max-height:calc(12 * 1.55em); overflow-y:auto;}
+.vi-row:is(.vf-row-text, .vi-row-long) .vi-display{display:block;}
+/* The last row a card shows draws no line under it, even with hidden or unset rows after it (the playlist's Fill by rules). */
+.vi-rows > .vi-row:not(:has(~ .vi-row:not([hidden], .is-unset))){border-bottom:0;}
 
 /* ---- Pictures from Pineart (ui/kit/pictures.js): a scrolling list in columns, each picture whole in its own shape (between
    0.7 and 1.4), a fixed 10px gap, two columns on a phone and more on a wider screen. The rows are 4px and pictures.js gives
@@ -1752,3 +1772,15 @@ a.sidebar-allday-head:hover{color:var(--fg-primary);}
   .uni-slots-table > :is(.cd-table-head, .cd-table-row), .uni-course .uni-slots-table.cd-table > :is(.cd-table-head, .cd-table-row){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 6.5rem 2rem; min-width:0;}
   .uni-slots-table > :is(.cd-table-head, .cd-table-row) > :is(:nth-child(4), :nth-child(5)){display:none;}
 }
+/* Settings > Tools: the filter and the sort above the connections (static/settings_list_tools.js). */
+.settings-list-tools{display:flex; align-items:center; gap:var(--space-2); margin:var(--space-4) 0 var(--space-2);}
+.settings-list-tools cd-search-field, .settings-list-tools .search-field{flex:1 1 auto; min-width:0;}
+[data-list-none]{padding:var(--space-3) var(--space-4); margin:0;}
+.tools-table .th-sort{background:none; border:0; padding:0; font:inherit; color:inherit; cursor:pointer;}
+.tools-table th[aria-sort="ascending"] .th-sort::after{content:" \2191";}
+.tools-table th[aria-sort="descending"] .th-sort::after{content:" \2193";}
+.tools-table{table-layout:fixed; width:100%;}
+.entity-table.tools-table .col-name{width:28%; max-width:none;} .entity-table.tools-table th:nth-child(2){width:14%;} .entity-table.tools-table th:nth-child(4){width:16%;} .entity-table.tools-table th:nth-child(5){width:80px;}
+.tools-nowrap{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.tools-name{display:inline-flex; align-items:center; gap:var(--space-2);}
+.tools-name .icon{color:var(--accent);}

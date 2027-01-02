@@ -38,7 +38,7 @@ SETTINGS_GROUPS = [
     {"name": "General", "icon": "user-check", "items": [("Profile", "/settings/your-profile"), ("Notifications", "/settings/notifications"), ("Preferences", "/settings/general"), ("Appearance", "/settings/appearance")]},
     {"name": "Spaces and tags", "icon": "tag", "items": [("Spaces", "/settings/groups"), ("Tags", "/settings/labels")]},
     {"name": "Plugins", "icon": "blocks", "items": [("Plugins", "/settings/plugins"), ("Calendar", "/settings/calendar"), ("Tasks", "/settings/tasks")]},
-    {"name": "Connections", "icon": "link", "items": [("Connections", "/settings/connections")]},
+    {"name": "Connections", "icon": "link", "items": [("Connections", "/settings/connections"), ("Tools", "/settings/tools")]},  # Tools: MCP, API, tokens (István 2027-01-02)
     {"name": "Data", "icon": "database", "home": "/settings/data-maintenance", "items": [("Storage", "/settings/storage"), ("Backups", "/settings/backups"), ("Data", "/settings/data-maintenance"), ("Logs", "/settings/logs")]},
 ]
 
@@ -85,9 +85,9 @@ def pdf_engine_group() -> dict:
     """Settings > PDF engine in views (István 2026-12-12); the Documents views only while Texign is on."""
     from . import modules
 
-    items = [("Engines", "/settings/pdf-engine")]
+    items = [("Start", "/settings/pdf-engine")]  # rebuilt around your defaults, looks and details (István 2027-01-02)
     if modules.is_enabled("texign"):
-        items += [("Documents", "/settings/pdf-engine/documents"), ("Themes", "/settings/pdf-engine/themes")]
+        items += [("Looks", "/settings/pdf-engine/looks"), ("My details", "/settings/pdf-engine/details")]
     items.append(("Builds", "/settings/pdf-engine/builds"))
     return {"name": "TeX engine", "icon": "file-cog", "items": items}
 

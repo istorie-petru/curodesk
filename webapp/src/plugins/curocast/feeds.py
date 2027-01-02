@@ -54,6 +54,7 @@ Getter = Callable[[str, dict[str, str]], "tuple[int, bytes, dict[str, str], str]
 
 def http_get(url: str, headers: dict[str, str]) -> tuple[int, bytes, dict[str, str], str]:
     """(status, body, response headers, final address); the body is cut at MAX_BYTES. Raises FeedsError for a non-public address."""
+    went = []  # where the redirects led, said in the error so a feed that fails this way can be looked into
     with httpx.Client(timeout=httpx.Timeout(15.0, connect=6.0), follow_redirects=False) as client:
         for _ in range(5):
             if not link_preview.public(url):
@@ -61,6 +62,7 @@ def http_get(url: str, headers: dict[str, str]) -> tuple[int, bytes, dict[str, s
             with client.stream("GET", url, headers={**HEADERS, **headers}) as response:
                 if response.is_redirect:
                     url = urljoin(url, response.headers.get("location", ""))
+                    went.append(f"{response.status_code} {urlparse(url).netloc}{urlparse(url).path[:40]}")
                     continue
                 body = b""
                 if response.status_code == 200:
@@ -69,7 +71,7 @@ def http_get(url: str, headers: dict[str, str]) -> tuple[int, bytes, dict[str, s
                         if len(body) > MAX_BYTES:
                             break
                 return response.status_code, body, {k.lower(): v for k, v in response.headers.items()}, url
-    raise FeedsError("invalid", "Too many redirects")
+    raise FeedsError("invalid", "Too many redirects (" + " → ".join(went[-3:]) + ")")
 
 
 def find_feed(url: str, get: Getter | None = None) -> tuple[str, feed_parse.Feed]:
@@ -112,11 +114,13 @@ def _source(row: sqlite3.Row, unread: int = 0, pictured: tuple[int, int] = (0, 0
     return {"shape": shape, "shape_pick": row["shape_pick"], "pictures": cards, "uid": row["uid"], "url": row["url"], "site_url": row["site_url"], "title": row["title"], "keyword": row["keyword"], "importance": row["importance"],
             "keep_limit": row["keep_limit"], "last_fetch": row["last_fetch"], "failures": row["failures"], "last_error": row["last_error"], "unread": unread,
             "kind": row["kind"], "author": row["author"], "about": row["about"], "track_uid": row["track_uid"], "has_image": bool(row["image_url"] or row["own_picture"]),
-            "own_picture": bool(row["own_picture"]), "every_pick": row["every_pick"], "interval_min": row["interval_min"], "pinned": bool(row["pinned"])}
+            "own_picture": bool(row["own_picture"]), "every_pick": row["every_pick"], "interval_min": row["interval_min"], "pinned": bool(row["pinned"]),
+            "tidy": row["tidy"], "links": bool(row["links"]), "archive": bool(row["archive"]), "archive_note": row["archive_note"], "chapters": row["chapters"]}
 
 
 # What a source tells beyond /api/v1's FeedSource (the phones' typed model): left out there until the phone apps play podcasts.
-PODCAST_KEYS = ("kind", "author", "about", "track_uid", "has_image", "pictures", "own_picture", "interval_min")
+PODCAST_KEYS = ("kind", "author", "about", "track_uid", "has_image", "pictures", "own_picture", "interval_min",
+                "tidy", "links", "archive", "archive_note", "chapters")  # the web's reading choices (migration 10)
 
 
 def for_api(source: dict[str, Any]) -> dict[str, Any]:
@@ -166,6 +170,19 @@ def _options(fields: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
         if fields["every_pick"] not in EVERY or isinstance(fields["every_pick"], bool):
             raise FeedsError("invalid", "every_pick is one of " + ", ".join(map(str, EVERY)) + " minutes (0 = by itself)")
         out["every_pick"] = fields["every_pick"]
+    if "tidy" in fields:
+        if fields["tidy"] not in fulltext.TIDY:
+            raise FeedsError("invalid", "tidy is empty (the usual), strict or pictures")
+        out["tidy"] = fields["tidy"]
+    for key in ("links", "archive"):
+        if key in fields:
+            if not isinstance(fields[key], bool):
+                raise FeedsError("invalid", f"{key} is true or false")
+            out[key] = fields[key]
+    if "chapters" in fields:
+        from . import episodes
+
+        out["chapters"] = episodes.check_rule(fields["chapters"])
     if "keep_limit" in fields:
         limit = fields["keep_limit"]
         if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 5000:
@@ -223,8 +240,10 @@ def add_source(conn: sqlite3.Connection, url: str, fields: dict[str, Any], get: 
 def change_source(conn: sqlite3.Connection, uid: str, fields: dict[str, Any]) -> dict[str, Any]:
     current = get_source(conn, uid)
     new = _options(fields, current)
-    conn.execute("UPDATE feed_sources SET title = ?, keyword = ?, importance = ?, keep_limit = ?, pinned = ?, shape_pick = ?, every_pick = ? WHERE uid = ?",
-                 (new["title"], new["keyword"], new["importance"], new["keep_limit"], int(new["pinned"]), new["shape_pick"], new["every_pick"], uid))
+    conn.execute("UPDATE feed_sources SET title = ?, keyword = ?, importance = ?, keep_limit = ?, pinned = ?, shape_pick = ?, every_pick = ?, tidy = ?, links = ?, "
+                 "archive = ?, chapters = ? WHERE uid = ?",
+                 (new["title"], new["keyword"], new["importance"], new["keep_limit"], int(new["pinned"]), new["shape_pick"], new["every_pick"], new["tidy"],
+                  int(new["links"]), int(new["archive"]), new["chapters"], uid))
     if new["every_pick"] and new["every_pick"] != current["every_pick"]:  # a new pace starts from the last fetch, not from the old wait
         since = datetime.fromisoformat(current["last_fetch"]) if current["last_fetch"] else _now()
         conn.execute("UPDATE feed_sources SET next_fetch = ? WHERE uid = ?", (_stamp(since + timedelta(minutes=new["every_pick"])), uid))
@@ -256,9 +275,15 @@ def _store(conn: sqlite3.Connection, uid: str, feed: feed_parse.Feed, quiet: boo
     base = base[0] if base else ""
     first = conn.execute("SELECT COUNT(*) FROM feed_items WHERE source_uid = ?", (uid,)).fetchone()[0] == 0
     newest = {i.guid for i in sorted(feed.items, key=lambda i: i.published, reverse=True)[:3 if feed.podcast else 5]}
+    from . import episodes
+
+    held = episodes.known_numbers(conn, uid, base)  # a Webtoons episode the archive brought already comes once (episodes.py)
     added = 0
     for item in feed.items:
         if not item.guid:
+            continue
+        if held and episodes.episode_number(item.link) in held and not conn.execute(
+                "SELECT 1 FROM feed_items WHERE source_uid = ? AND guid = ?", (uid, item.guid)).fetchone():
             continue
         found = list(item.images)
         text = _text_of(item, base, found)
@@ -295,8 +320,8 @@ def _text_of(item: feed_parse.Item, base: str, pictures: list[str]) -> str:
 
 def _trim(conn: sqlite3.Connection, uid: str) -> None:
     """Keeps a source's newest articles up to its limit; a starred one stays, and so does an episode heard halfway."""
-    limit = conn.execute("SELECT keep_limit FROM feed_sources WHERE uid = ?", (uid,)).fetchone()
-    if limit is None:
+    limit = conn.execute("SELECT keep_limit, archive FROM feed_sources WHERE uid = ?", (uid,)).fetchone()
+    if limit is None or limit["archive"]:  # a feed whose whole archive was asked for keeps every episode (episodes.py)
         return
     conn.execute("DELETE FROM feed_items WHERE source_uid = ? AND starred = 0 AND NOT (position > 0 AND played = 0) AND uid NOT IN "
                  "(SELECT uid FROM feed_items WHERE source_uid = ? ORDER BY published DESC, fetched_at DESC LIMIT ?)", (uid, uid, limit[0]))
@@ -342,6 +367,10 @@ def refresh_source(conn: sqlite3.Connection, uid: str, get: Getter | None = None
         from . import podcasts
 
         podcasts.followed(conn, uid, get)
+    if added and row["archive"]:
+        from . import episodes
+
+        episodes.keep_up(conn, uid, added)
     return added
 
 
@@ -380,6 +409,7 @@ def _post_text(row: sqlite3.Row) -> dict[str, Any]:
 item_of = _item
 
 PAGE_WANTED = 1500  # an article whose feed text is shorter than this is an excerpt: its page is fetched for the reader
+_EXCERPT_MARK = re.compile(r"\[(?:…|\.\.\.)\]|read more|continue reading|keep reading|citește mai mult|citeste mai mult", re.IGNORECASE)
 _EXCERPT_END = re.compile(r"(?:…|\.\.\.|\[…\]|\[\.\.\.\]|read more|continue reading|keep reading|read the full|citește mai mult)\W*$", re.IGNORECASE)
 
 
@@ -387,7 +417,7 @@ def article_text(conn: sqlite3.Connection, uid: str, get: Getter | None = None) 
     """The whole text of an article for the quiet reader, as fulltext's safe tree: the feed's own when it sends the whole text; the page,
     fetched once and kept, when the feed sends only an excerpt (an article or a text episode, never a post or a video). `from` says
     which ("feed", "page"; "" when there is only the summary)."""
-    row = conn.execute("SELECT i.*, s.kind, s.shape, s.shape_pick, s.url AS source_url FROM feed_items i JOIN feed_sources s ON s.uid = i.source_uid "
+    row = conn.execute("SELECT i.*, s.kind, s.shape, s.shape_pick, s.url AS source_url, s.tidy, s.links FROM feed_items i JOIN feed_sources s ON s.uid = i.source_uid "
                        "WHERE i.uid = ?", (uid,)).fetchone()
     if row is None:
         raise FeedsError("not_found", f"No article with uid {uid}")
@@ -397,18 +427,23 @@ def article_text(conn: sqlite3.Connection, uid: str, get: Getter | None = None) 
     except ValueError:
         tree = []
     origin = row["content_from"] if tree else ""
-    short = fulltext.text_length(tree) < PAGE_WANTED or bool(_EXCERPT_END.search(feed_parse.plain(row["summary"], 100_000)))
+    whole_text = fulltext.flat(tree)
+    # A feed that sends the article whole says so: WordPress signs it ("The post ... appeared first on ...") and no "[…]" or
+    # "Read more" cuts it. A short poem sent whole is read from the feed, never from its page's menus (István 2027-01-02, LaPunkt).
+    signed = any(isinstance(n, list) and n[0] == "p" and fulltext.SIGNATURE.match(fulltext.flat(n[2])) for n in tree) and not _EXCERPT_MARK.search(whole_text)
+    short = not signed and (fulltext.text_length(tree) < PAGE_WANTED or bool(_EXCERPT_END.search(feed_parse.plain(row["summary"], 100_000))))
     if shape in ("articles", "episodes") and short and row["content_from"] in ("", "feed") and row["link"].startswith(("http://", "https://")):
         pictures = pictures_of(row)
         page = _page_text(row["link"], pictures, get)
-        if page and fulltext.text_length(page) > max(fulltext.text_length(tree) * 1.3, 300):
+        if page and fulltext.text_length(fulltext.tidy(page)) > max(fulltext.text_length(fulltext.tidy(tree)) * 1.3, 300):  # menus and link lists weigh nothing
             tree, origin = page, "page"
             conn.execute("UPDATE feed_items SET content = ?, content_from = 'page', images = ? WHERE uid = ?",
                          (json.dumps(tree, ensure_ascii=False, separators=(",", ":")), json.dumps(pictures), uid))
         else:  # the page gave no more: the feed's text is what there is, and the page is not asked again
             conn.execute("UPDATE feed_items SET content_from = 'kept' WHERE uid = ?", (uid,))
         conn.commit()
-    if not tree and row["summary"]:
+    tree = fulltext.tidy(tree, row["tidy"], bool(row["links"]))  # the feed's own choice, picked in its Details; what is kept stays whole
+    if not tree and row["summary"] and row["tidy"] != "pictures":
         tree = [["p", {}, [row["summary"]]]]
     return {"uid": uid, "shape": shape, "from": "feed" if origin == "kept" else origin, "blocks": tree, "words": _words(tree)}
 
@@ -441,7 +476,7 @@ def list_items(conn: sqlite3.Connection, *, source: str = "", state: str = "all"
                kind: str = "articles") -> dict[str, Any]:
     """Newest first; `before` is the `published|uid` of the last item of the previous page; `keyword` keeps the feeds filed under it.
     Only articles unless `kind` says otherwise: a podcast's episodes are listed by podcasts.episodes."""
-    where, args = ["s.deleted_at = ''"], []
+    where, args = ["s.deleted_at = ''", "i.archived = 0"], []  # an archived episode's home is Tracker (episodes.py)
     if kind:
         where.append("s.kind = ?"); args.append(kind)
     if source:
@@ -518,7 +553,7 @@ def mark_item(conn: sqlite3.Connection, uid: str, fields: dict[str, Any]) -> dic
 def mark_all_read(conn: sqlite3.Connection, source: str = "", before: str = "", kind: str = "articles") -> dict[str, int]:
     """Marks every unread article read, optionally of one source and published up to `before`. Without a source only the feeds of
     `kind` count (articles: a podcast's new episodes stay new)."""
-    where, args = ["is_read = 0"], []
+    where, args = ["is_read = 0", "archived = 0"], []  # the archive is not in the list, so it is not marked with it (episodes.py)
     if source:
         where.append("source_uid = ?"); args.append(source)
     elif kind:

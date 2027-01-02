@@ -1,5 +1,6 @@
-"""Settings > Connections: the phone apps, the computers that sync with Syncthing, AI and other tools (MCP, personal
-tokens), and the API's change history and activity.
+"""Settings > Connections: the phone apps and the computers that sync; Settings > Tools: the MCP and API addresses, every
+connection that uses them (Curodesk's own apps apart from MCP clients and scripts), new tokens, and the API's activity. The call
+by call reference lives on the wiki (API-Reference, written by scripts/api_wiki.py), not in the app (István 2027-01-02).
 
 Feature document: docs/canon.md (20. API and MCP)
 
@@ -26,6 +27,8 @@ from .settings_libraries import library_context
 router = APIRouter(tags=["settings-api-access"])
 
 PAGE = "/settings/connections"
+TOOLS = "/settings/tools"
+WIKI_REFERENCE = "https://github.com/istorie-petru/curodesk/wiki/API-Reference"
 PATH = "/settings/api-access"
 _CRUMBS = [{"url": "/settings", "name": "Settings"}]
 _REVEAL_FOR = timedelta(minutes=5)
@@ -83,6 +86,12 @@ def _used(at: str | None) -> str:
     return "Used " + ("today" if days <= 0 else "yesterday" if days == 1 else templates.env.filters["short_day"](at))
 
 
+def _last_used(at: str | None) -> str:
+    """The Last used cell of the Tools tables: "Today", "Yesterday", "27 Dec", or "Never"."""
+    used = _used(at)
+    return "Never" if not at else used.removeprefix("Used ").capitalize() if used in ("Used today", "Used yesterday") else used.removeprefix("Used ")
+
+
 def _phone_rows(apps: list[dict]) -> tuple[list[dict], list[dict]]:
     """The Phone apps window (István 2026-12-29 rework): one row per app with a short status, each extra phone as a row of its
     own under it, and the apps that are no longer made in a card of their own. What a token may do shows only when it was
@@ -120,51 +129,59 @@ def computers_window(request: Request, conn=Depends(get_db)):
 
 @router.get(PAGE)
 def connections_page(request: Request, conn=Depends(get_db)):
-    tokens, apps = _tokens_and_apps(conn)
-    from .. import sync_computers
+    """Devices only (István 2027-01-02): a phone, a computer, the one Sync engine row and its settings, this server."""
     from . import settings as settings_page
 
-    computer_tokens = sync_computers.token_uids(conn)  # listed under Computers, not as tools
     cfg = request.app.state.settings
     return templates.TemplateResponse(request, "settings_connections.html", {
         "active_tab": "settings_connections", "crumbs": _CRUMBS, "title": "Connections",
-        "apps": apps, "tools": [t for t in tokens if not t["app"] and t["uid"] not in computer_tokens], "base": base_url(request),
-        "env_drift": settings_page._env_file_drift(cfg),
+        "apps": _tokens_and_apps(conn)[1], "env_drift": settings_page._env_file_drift(cfg),
         "restart_available": getattr(cfg, "deploy_mode", "local") == "production",
         **library_context(request, conn),
     })
 
 
-@router.get(PAGE + "/activity")
+def tool_rows(conn) -> tuple[list[dict], list[dict]]:
+    """Every connection that uses the API or MCP, as (Curodesk's own apps, MCP clients and scripts). Each row carries what the
+    page sorts and filters by: its name, when it was last used and when it was made."""
+    from .. import sync_computers
+
+    computers = {v.get("token_uid"): v for v in sync_computers.computers(conn).values() if v.get("token_uid")}
+    own, others = [], []
+    for t in _tokens_and_apps(conn)[0]:
+        key, computer = t["app"], computers.get(t["uid"])
+        name = computer["name"] if computer else access_tokens.label(key) if key else t["client_name"] or t["name"]
+        kind = "Computer" if computer else "Phone app" if key else "MCP" if t["kind"] == "oauth" else "Token"
+        row = t | {"label": name, "kind_name": kind, "used": _used(t["last_used_at"]), "last_used": _last_used(t["last_used_at"]),
+                   "icon": "monitor" if computer else access_tokens.APPS[key]["icon"] if key else "plug" if t["kind"] == "oauth" else "key"}
+        (own if computer or key else others).append(row)
+    return own, others
+
+
+@router.get(TOOLS)
+def tools_page(request: Request, conn=Depends(get_db)):
+    """Settings > Tools (István 2027-01-02): the addresses, New token and Activity, then the connections in two groups that fold,
+    sort and filter: Curodesk's own apps, and MCP or other API use."""
+    own, others = tool_rows(conn)
+    return templates.TemplateResponse(request, "settings_tools.html", {
+        "active_tab": "settings_tools", "crumbs": _CRUMBS, "title": "Tools", "base": base_url(request), "own": own, "others": others,
+        "wiki_reference": WIKI_REFERENCE,
+    })
+
+
+@router.get(TOOLS + "/activity")
 def activity_page(request: Request, conn=Depends(get_db)):
     return templates.TemplateResponse(request, "settings_connections_activity.html", {
-        "active_tab": "settings_connections", "crumbs": _CRUMBS, "title": "Activity",
+        "active_tab": "settings_tools", "crumbs": [*_CRUMBS, {"url": TOOLS, "name": "Tools"}], "title": "Activity",
         "visits": api_activity.recent_visits(conn),
         "changes": [c | {"when": _local(c["at"])} for c in api_history.list_changes(conn)],
         "conflict": request.query_params.get("conflict", ""),
     })
 
 
-@router.get(PAGE + "/api")
-def reference_page(request: Request):
-    return templates.TemplateResponse(request, "settings_api_reference.html", {
-        "active_tab": "settings_connections", "crumbs": _CRUMBS, "title": "REST API", "base": base_url(request), "area": None, "areas": api_reference.areas().values(),
-    })
-
-
-@router.get(PAGE + "/api/{area}")
-def reference_area_page(area: str, request: Request):
-    found = api_reference.areas().get(area)
-    if found is None:
-        return _redirect(PAGE + "/api")
-    return templates.TemplateResponse(request, "settings_api_reference.html", {
-        "active_tab": "settings_connections", "crumbs": [*_CRUMBS, {"url": PAGE + "/api", "name": "REST API"}], "title": found["name"], "area": found,
-    })
-
-
-@router.get(PAGE + "/openapi.json")
+@router.get(TOOLS + "/openapi.json")
 def openapi_file():
-    """The contract for a signed-in browser; a tool with a token reads the same at /api/v1/openapi.json."""
+    """The contract for a signed-in browser (Tools, REST API, download); a tool with a token reads the same at /api/v1/openapi.json."""
     return Response(api_contract.text(api_reference.document()), media_type="application/json", headers={"Cache-Control": "private, no-cache"})
 
 
@@ -227,7 +244,7 @@ def new_token_modal(request: Request):
 def edit_token_modal(uid: str, request: Request, conn=Depends(get_db)):
     token = access_tokens.get_token(conn, uid)
     if token is None:
-        return _redirect(PAGE, error="That token no longer exists")
+        return _redirect(TOOLS, error="That token no longer exists")
     key = access_tokens.app_of(token)
     if key:  # a phone app's window is called as the app is now (Mini, not Curodav Mini); the token keeps its name
         token = token | {"client_name": access_tokens.label(key)}
@@ -244,20 +261,27 @@ def create_token(name: str = Form(""), grant: list[str] = Form(default=[]), scop
 
 @router.post(PATH + "/tokens/{uid}")
 def save_token_access(uid: str, grant: list[str] = Form(default=[]), conn=Depends(get_db)):
-    if not access_tokens.set_scopes(conn, uid, " ".join(grant)):
-        return _redirect(PAGE, error="That token no longer exists")
-    return _redirect(PAGE, note="Access saved")
+    token = access_tokens.get_token(conn, uid)
+    if token is None or not access_tokens.set_scopes(conn, uid, " ".join(grant)):
+        return _redirect(TOOLS, error="That token no longer exists")
+    return _redirect(_home_of(token), note="Access saved")
 
 
 @router.post(PATH + "/tokens/{uid}/revoke")
 def revoke_token(uid: str, conn=Depends(get_db)):
     from .. import sync_computers
 
+    token = access_tokens.get_token(conn, uid)
     computer = sync_computers.of_token(conn, uid)
     if computer:  # a computer's own connection: the computer goes with it (FS-16)
         sync_computers.remove(conn, computer)
     access_tokens.revoke_token(conn, uid)
-    return _redirect(PAGE, note="Access removed")
+    return _redirect(_home_of(token) if token else TOOLS, note="Access removed")
+
+
+def _home_of(token: dict) -> str:
+    """Back to the page the token was changed from: a phone app's from Connections (its Phone apps window), the rest from Tools."""
+    return PAGE if access_tokens.app_of(token) else TOOLS
 
 
 @router.post(PATH + "/changes/{uid}/undo")
@@ -268,5 +292,5 @@ def undo_change(uid: str, force: str = Form(""), conn=Depends(get_db)):
         query = {"error": f"{exc}. Undo anyway replaces those later changes too." if exc.code == "conflict" else str(exc)}
         if exc.code == "conflict":
             query["conflict"] = uid
-        return _redirect(PAGE + "/activity", **query)
-    return _redirect(PAGE + "/activity", note="Undone")
+        return _redirect(TOOLS + "/activity", **query)
+    return _redirect(TOOLS + "/activity", note="Undone")

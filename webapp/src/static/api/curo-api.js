@@ -121,6 +121,7 @@ const OPERATIONS = {
   listNoteFiles: ["GET", "/files/notes", "", "json"],
   listNoteVersions: ["GET", "/notes/{uid}/versions", "", "json"],
   listNotes: ["GET", "/notes", "", "json"],
+  listPodcastEpisodes: ["GET", "/feeds/episodes", "", "json"],
   listSources: ["GET", "/sources", "", "json"],
   listSpaces: ["GET", "/spaces", "", "json"],
   listTags: ["GET", "/tags", "", "json"],
@@ -128,6 +129,7 @@ const OPERATIONS = {
   listTimeAllocations: ["GET", "/time-allocations", "", "json"],
   markFeedItem: ["PATCH", "/feeds/items/{uid}", "json", "json"],
   markFeedsRead: ["POST", "/feeds/items/read", "json", "json"],
+  markPodcastEpisode: ["PATCH", "/feeds/episodes/{uid}", "json", "json"],
   mediaAdd: ["POST", "/media/items", "json", "json"],
   mediaAddBookmark: ["POST", "/media/items/{uid}/bookmarks", "json", "json"],
   mediaAddCriterion: ["POST", "/media/criteria", "json", "json"],
@@ -307,6 +309,7 @@ const OPERATIONS = {
   notifyFromApp: ["POST", "/app-notifications/{app}", "json", "json"],
   organisation: ["GET", "/organisation", "", "json"],
   phoneCheckin: ["POST", "/reminders/phone", "json", "json"],
+  podcastAudio: ["GET", "/feeds/episodes/{uid}/audio", "", "file"],
   profile: ["GET", "/profile", "", "json"],
   profilePicture: ["GET", "/profile/{kind}", "", "file"],
   readBook: ["GET", "/citations/{uid}/book/read", "", "json"],
@@ -324,6 +327,7 @@ const OPERATIONS = {
   server: ["GET", "/server", "", "json"],
   setFeedItemPlace: ["POST", "/feeds/items/{uid}/place", "json", "json"],
   setHabitDay: ["PUT", "/habits/{uid}/days/{day}", "json", "json"],
+  setPodcastPlace: ["POST", "/feeds/episodes/{uid}/place", "json", "json"],
   syncAcceptFolder: ["POST", "/sync/folders", "json", "json"],
   syncAnswerTrip: ["POST", "/sync/trips/{folder_id}/{answer}", "", "json"],
   syncBin: ["GET", "/sync/bin", "", "json"],
@@ -755,6 +759,8 @@ export class CurodavApi extends Client {
   listNoteVersions(params, options) { return this.call("listNoteVersions", params, undefined, options); }
   /** List Notes @param {{space?: string, tag?: string, note_type?: string, updated_since?: string, cursor?: string, limit?: number}} [params] @returns {Promise<import('./curo-api.types.js').NotePage>} */
   listNotes(params, options) { return this.call("listNotes", params, undefined, options); }
+  /** The podcasts' episodes, newest first (feeds.podcasts). `state`: new, all, progress (started, not heard; the last heard first), saved or heard; `show` keeps one podcast. @param {{show?: string, state?: string, q?: string, before?: string, limit?: number}} [params] @returns {Promise<import('./curo-api.types.js').PodcastEpisodes>} */
+  listPodcastEpisodes(params, options) { return this.call("listPodcastEpisodes", params, undefined, options); }
   /** Notebook Sources, the works notes cite, by title. @param {{q?: string, limit?: number}} [params] @returns {Promise<import('./curo-api.types.js').SourcePage>} */
   listSources(params, options) { return this.call("listSources", params, undefined, options); }
   /** List Spaces @returns {Promise<import('./curo-api.types.js').Spaces>} */
@@ -769,6 +775,8 @@ export class CurodavApi extends Client {
   markFeedItem(params, body, options) { return this.call("markFeedItem", params, body, options); }
   /** Mark All Read @param {import('./curo-api.types.js').FeedReadBody} body @returns {Promise<import('./curo-api.types.js').FeedMarked>} */
   markFeedsRead(body, options) { return this.call("markFeedsRead", undefined, body, options); }
+  /** Heard or not (`played`, the place back to the start), new or not (`new`), saved or not (`starred`). @param {{uid: string}} params @param {import('./curo-api.types.js').PodcastEpisodeBody} body @returns {Promise<import('./curo-api.types.js').PodcastEpisode>} */
+  markPodcastEpisode(params, body, options) { return this.call("markPodcastEpisode", params, body, options); }
   /** Adds a browse or search result to the library, with its status and rating. @param {import('./curo-api.types.js').MediaNewBody} body @returns {Promise<import('./curo-api.types.js').Uid>} */
   mediaAdd(body, options) { return this.call("mediaAdd", undefined, body, options); }
   /** Media Add Bookmark @param {{uid: string}} params @param {import('./curo-api.types.js').BookmarkBody} body @returns {Promise<import('./curo-api.types.js').Uid>} */
@@ -1127,6 +1135,8 @@ export class CurodavApi extends Client {
   organisation(options) { return this.call("organisation", undefined, undefined, options); }
   /** A phone app says which reminder types it now makes, so phone browsers stop getting them as Web Push. @param {import('./curo-api.types.js').ReminderTypesBody} body @returns {Promise<import('./curo-api.types.js').ReminderSettings>} */
   phoneCheckin(body, options) { return this.call("phoneCheckin", undefined, body, options); }
+  /** The episode's audio, fetched from its host by Curo as the player asks (Range passed on, so seeking works); the host never sees the phone. @param {{uid: string}} params @returns {Promise<Blob>} */
+  podcastAudio(params, options) { return this.call("podcastAudio", params, undefined, options); }
   /** The account's name, bio and pictures, plus its theme key, accent hex and interface language so the phone apps can match the web. @returns {Promise<import('./curo-api.types.js').Profile>} */
   profile(options) { return this.call("profile", undefined, undefined, options); }
   /** `avatar` or `banner`; the caller sends `v` with the version from /profile to cache it. @param {{kind: string, v?: string}} params @returns {Promise<Blob>} */
@@ -1161,6 +1171,8 @@ export class CurodavApi extends Client {
   setFeedItemPlace(params, body, options) { return this.call("setFeedItemPlace", params, body, options); }
   /** Set Habit Day @param {{uid: string, day: string}} params @param {import('./curo-api.types.js').HabitDayBody} body @returns {Promise<import('./curo-api.types.js').HabitDetail>} */
   setHabitDay(params, body, options) { return this.call("setHabitDay", params, body, options); }
+  /** The player reports where it is, every few seconds while playing, on pause and at the end; past three quarters it is heard. @param {{uid: string}} params @param {import('./curo-api.types.js').PodcastPlaceBody} body @returns {Promise<import('./curo-api.types.js').PodcastEpisode>} */
+  setPodcastPlace(params, body, options) { return this.call("setPodcastPlace", params, body, options); }
   /** Takes a folder a paired device offers: as a library kind (music, calibre, pineart...) or, with `volume`, as a volume. @param {import('./curo-api.types.js').SyncFolderBody} body @returns {Promise<import('./curo-api.types.js').SyncFolder>} */
   syncAcceptFolder(body, options) { return this.call("syncAcceptFolder", undefined, body, options); }
   /** Sync Answer Trip @param {{folder_id: string, answer: string}} params @returns {Promise<import('./curo-api.types.js').SyncAnswered>} */

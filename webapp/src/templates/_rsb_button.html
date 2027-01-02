@@ -1,0 +1,6 @@
+{# The one button for a page's right sidebar (István 2027-01-02: "all right sides / sidebars should have a button in the header to
+   easily change their view state"). It sits in the header bar, never folded into Filters or a menu; right_sidebar.js shows or hides
+   the sidebar named by key (data-rsb-handle) and keeps the choice. With overlay, below 1180px it opens the sidebar over the page. #}
+{% macro rsb_button(key, overlay=false) -%}
+<button type="button" class="icon-btn header-rsb-btn" data-rsb-toggle="{{ key }}"{% if overlay %} data-rsb-overlay{% endif %} title="{{ _("Hide the sidebar") }}" aria-label="{{ _("Hide the sidebar") }}" aria-pressed="true">{{ icon('panel-right', 'icon-sm') }}</button>
+{%- endmacro %}

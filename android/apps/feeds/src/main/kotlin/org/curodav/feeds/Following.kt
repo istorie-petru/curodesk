@@ -57,24 +57,29 @@ fun kindName(kind: Kind): String = when (kind) {
     Kind.Podcast -> tr(R.string.kind_podcast)
 }
 
+/** A kind as a filter chip says it: the podcasts, in the plural like the others. */
+fun kindsName(kind: Kind): String = if (kind == Kind.Podcast) tr(R.string.podcasts) else kindName(kind)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FollowingTab(state: FeedsState, working: Boolean, model: FeedsViewModel) {
-    val unread = Marks.unread(state.items)
+    val podcasts = state.can("feeds.podcasts")
+    // What still calls: unread articles, and for a podcast its new episodes.
+    val unread = Marks.unread(state.items) + state.kept.episodes.filter { it.new }.groupingBy { it.show }.eachCount()
     // null: no sheet; a source with an empty uid: a new feed.
     var editing by remember { mutableStateOf<FeedSource?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
-    val kinds = Kinds.present(state.kept.sources)
-    val feeds = remember(state.kept.sources, query, kind) {
-        Kinds.ordered(state.kept.sources).filter { s -> (kind == null || Kinds.of(s).name == kind) && (query.isBlank() || s.title.contains(query, ignoreCase = true) || s.keyword.contains(query, ignoreCase = true)) }
+    val kinds = Kinds.present(state.kept.sources, podcasts)
+    val feeds = remember(state.kept.sources, query, kind, podcasts) {
+        Kinds.ordered(state.kept.sources, podcasts).filter { s -> (kind == null || Kinds.of(s).name == kind) && (query.isBlank() || s.title.contains(query, ignoreCase = true) || s.keyword.contains(query, ignoreCase = true)) }
     }
-    val collections = if (query.isBlank() && kind == null) Kinds.collections(state.kept.collections, state.kept.sources) else emptyList()
+    val collections = if (query.isBlank() && kind == null) Kinds.collections(state.kept.collections, state.kept.sources, podcasts) else emptyList()
     Scaffold(topBar = { org.curodav.design.CurodavHeader(query, { query = it }, tr(R.string.search_feeds), actions = {
         IconButton({ editing = FeedSource("") }) { Icon(Icons.Filled.Add, tr(R.string.follow_a_feed)) }
     }, chips = if (kinds.size < 2) null else ({
         CurodavChip(tr(R.string.all), kind == null) { kind = null }
-        kinds.forEach { k -> CurodavChip(kindName(k), kind == k.name) { kind = if (kind == k.name) null else k.name } }
+        kinds.forEach { k -> CurodavChip(kindsName(k), kind == k.name) { kind = if (kind == k.name) null else k.name } }
     })) }, contentWindowInsets = WindowInsets(0)) { pad ->
         CurodavPage(state.page, model::refresh, tr(R.string.your_feeds), Modifier.padding(pad).fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize()) {
@@ -83,7 +88,7 @@ fun FollowingTab(state: FeedsState, working: Boolean, model: FeedsViewModel) {
                 items(collections, key = { "c" + it.uid }) { c ->
                     val shown = Kinds.members(c)
                     val calling = shown.sumOf { unread[it] ?: 0 }
-                    CurodavRow(Icons.Outlined.CollectionsBookmark, c.name, summary = tr(R.string.feeds_n, shown.count { uid -> state.kept.sources.any { it.uid == uid && Kinds.of(it) != Kind.Podcast } }),
+                    CurodavRow(Icons.Outlined.CollectionsBookmark, c.name, summary = tr(R.string.feeds_n, shown.count { uid -> state.kept.sources.any { it.uid == uid && (podcasts || Kinds.of(it) != Kind.Podcast) } }),
                         trailing = if (calling > 0) "$calling" else "") { model.filter(collection = c.uid) }
                 }
                 item(key = "following") { CurodavSectionHeader(tr(R.string.following_tab)) }
@@ -110,5 +115,5 @@ fun FollowingTab(state: FeedsState, working: Boolean, model: FeedsViewModel) {
         }
         }
     }
-    editing?.let { s -> SourceSheet(s.takeIf { it.uid.isNotEmpty() }, keywordsOf(state), working, state.can("feeds.kinds"), state.can("feeds.pins"), model) { editing = null } }
+    editing?.let { s -> SourceSheet(s.takeIf { it.uid.isNotEmpty() }, keywordsOf(state), working, state.can("feeds.kinds") && Kinds.of(s) != Kind.Podcast, state.can("feeds.pins"), model) { editing = null } }
 }
