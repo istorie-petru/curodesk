@@ -15,7 +15,7 @@
 <h1 class="sr-only">{{ _("Documents") }}</h1>
 {% call page_header_narrow("Notebook", "notebook", views=nb_tabs) %}
 {{ header_bar('/documents', 'Search documents', q, part='document', keep={'view': view, 'kind': kind}) }}
-<a class="icon-btn" data-header-fold href="/settings/pdf-engine/documents" title="{{ _("Document defaults") }}" aria-label="{{ _("Document defaults") }}">{{ icon('settings', 'icon-sm') }}</a>
+<a class="icon-btn" data-header-fold href="/settings/pdf-engine" title="{{ _("Document defaults") }}" aria-label="{{ _("Document defaults") }}">{{ icon('settings', 'icon-sm') }}</a>
 {{ rsb_button('notebook') }}
 {% endcall %}
 <div class="nbp nbp-one nbp-with-tree">

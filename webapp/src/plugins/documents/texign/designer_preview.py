@@ -145,7 +145,8 @@ def preview(conn: sqlite3.Connection, doc: dict, answers: bool = False, variant:
     shows the answer sheet; an exam from the bank shows one of its variants."""
     doc = designer.printed_parts(doc)
     d = doc["design"]
-    colors = {**themes.BORDO, "paper": "#ffffff", "write": "#8c939a", **(themes.palette(conn, d["theme"]) or {}), **(designer.face_colors(doc) or {})}
+    colors = {**themes.BORDO, "paper": "#ffffff", "write": "#8c939a", **(themes.palette(conn, d["theme"]) or {}),
+              **designer.face_over(doc, themes.palette(conn, d["theme"]))}
     doc, front = designer.resolved(conn, doc)
     outline, key, grid = [], [], []
     state = {"numbered": 0, "exercise": 0, "prefix": "", "section": ""}
