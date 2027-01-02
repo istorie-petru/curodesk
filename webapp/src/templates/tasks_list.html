@@ -27,10 +27,11 @@
 {% include "_tasks_body.html" %}
 {# A selection shows as one quiet bar floating over the foot of the list (static/list_rows.css), not in the header. #}
 <div class="bulk-actions-bar selection-bar" id="bulk-actions-bar" role="toolbar" aria-label="{{ _('Selected tasks') }}">
-    {{ bulk_button('bulk-clear', 'Clear', 'x') }}
     <span id="bulk-count" class="bulk-count" aria-live="polite"></span>
     {{ bulk_button('bulk-edit', 'Edit', 'edit') }}
     {{ bulk_button('bulk-delete', 'Delete', 'trash', 'danger') }}
+    <span class="selection-sep"></span>
+    {{ bulk_button('bulk-clear', 'Clear the selection', 'x') }}
 </div>
 
 {% endblock %}

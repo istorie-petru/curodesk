@@ -3143,13 +3143,13 @@
     headerActions.append(printBtn, settingsBtn);
     header.append(titleBlock, headerActions);
     const subboardTabs = el("div", { class: "subboard-tabs" });
-    const bulkBar = el("div", { class: "bulk-toolbar" });
-    const bulkCount = el("span");
-    const bulkTag = el("button", {}, "Add keyword");
-    const bulkBoard = el("button", {}, "Add to board");
-    const bulkDelete = el("button", {}, "Delete");
-    const bulkClear = el("button", {}, "Clear");
-    bulkBar.append(bulkCount, bulkTag, bulkBoard, bulkDelete, bulkClear);
+    const bulkBar = el("div", { class: "bulk-toolbar", role: "toolbar", "aria-label": window.t("Selected") });
+    const bulkCount = el("span", { class: "bulk-toolbar-count" });
+    const bulkTag = cd.h("button", { type: "button", class: "icon-btn", title: window.t("Add keywords"), "aria-label": window.t("Add keywords") }, cd.icon("tag"));
+    const bulkBoard = cd.h("button", { type: "button", class: "icon-btn", title: window.t("Add to board"), "aria-label": window.t("Add to board") }, cd.icon("layout-grid"));
+    const bulkDelete = cd.h("button", { type: "button", class: "icon-btn is-danger", title: window.t("Delete"), "aria-label": window.t("Delete") }, cd.icon("trash"));
+    const bulkClear = cd.h("button", { type: "button", class: "icon-btn", title: window.t("Clear the selection"), "aria-label": window.t("Clear the selection") }, cd.icon("x"));
+    bulkBar.append(bulkCount, bulkTag, bulkBoard, bulkDelete, el("span", { class: "bulk-sep" }), bulkClear);
     let query = cd.searchKeep.read();
     let sort = rememberedSort("board", "added_at");
     const searchBar = new SearchBar({
@@ -3631,13 +3631,13 @@
         void grid.reload().catch((error) => toast(String(error), "error"));
       }
     });
-    const bulkBar = el("div", { class: "bulk-toolbar" });
-    const bulkCount = el("span");
-    const bulkTag = el("button", {}, "Add keyword");
-    const bulkBoard = el("button", {}, "Add to board");
-    const bulkDelete = el("button", {}, "Delete");
-    const bulkClear = el("button", {}, "Clear");
-    bulkBar.append(bulkCount, bulkTag, bulkBoard, bulkDelete, bulkClear);
+    const bulkBar = el("div", { class: "bulk-toolbar", role: "toolbar", "aria-label": window.t("Selected") });
+    const bulkCount = el("span", { class: "bulk-toolbar-count" });
+    const bulkTag = cd.h("button", { type: "button", class: "icon-btn", title: window.t("Add keywords"), "aria-label": window.t("Add keywords") }, cd.icon("tag"));
+    const bulkBoard = cd.h("button", { type: "button", class: "icon-btn", title: window.t("Add to board"), "aria-label": window.t("Add to board") }, cd.icon("layout-grid"));
+    const bulkDelete = cd.h("button", { type: "button", class: "icon-btn is-danger", title: window.t("Delete"), "aria-label": window.t("Delete") }, cd.icon("trash"));
+    const bulkClear = cd.h("button", { type: "button", class: "icon-btn", title: window.t("Clear the selection"), "aria-label": window.t("Clear the selection") }, cd.icon("x"));
+    bulkBar.append(bulkCount, bulkTag, bulkBoard, bulkDelete, el("span", { class: "bulk-sep" }), bulkClear);
     const BULK_MODE_KEY = "pineart.bulkSelectMode.unorganized";
     let bulkMode = sessionStorage.getItem(BULK_MODE_KEY) === "1";
     function setBulkMode(active) {

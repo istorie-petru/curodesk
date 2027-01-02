@@ -79,14 +79,20 @@
     });
   });
 
+  // One small bar floating over the foot of the page, as in Sound: how many, the actions, a line, then × to clear (István
+  // 2027-01-02: never text in the header bar). The page puts it after its list, outside the header.
   cd.define("bulk-bar", class extends cd.Element {
     build() {
       const p = this.getAttribute("prefix") + "-bulk-";
       const button = (what, label, glyph, kind) => h("button", { type: "button", id: p + what, class: "btn " + (kind || "ghost") + " btn-sm btn-icon-only", title: label, "aria-label": label }, icon(glyph), h("span", { class: "btn-label" }, label));
-      this.classList.add("bulk-actions-bar");
+      this.classList.add("bulk-actions-bar", "selection-bar");
       this.id = p + "bar";
-      this.replaceChildren(...[button("clear", tr("Clear"), "x"), this.getAttribute("merge") && button("merge", this.getAttribute("merge"), "git-pull-request"),
-        this.flag("edit") && button("edit", tr("Edit"), "edit"), button("delete", this.getAttribute("delete") || tr("Delete"), "trash", "danger")].filter(Boolean));
+      this.setAttribute("role", "toolbar");
+      this.setAttribute("aria-label", tr("Selected"));
+      this.replaceChildren(...[h("span", { id: p + "count", class: "bulk-count", "aria-live": "polite" }),
+        this.getAttribute("merge") && button("merge", this.getAttribute("merge"), "git-pull-request"),
+        this.flag("edit") && button("edit", tr("Edit"), "edit"), button("delete", this.getAttribute("delete") || tr("Delete"), "trash", "danger"),
+        h("span", { class: "selection-sep" }), button("clear", tr("Clear the selection"), "x")].filter(Boolean));
     }
   });
 

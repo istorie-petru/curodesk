@@ -1055,6 +1055,45 @@ def delete_entry_subject_form(name: str = Query(...), x_requested_with: str | No
     return respond(x_requested_with, "/settings/notebook?view=subjects")
 
 
+async def _bulk_names(request: Request) -> list[str]:
+    payload = await request.json()
+    return [n for n in (payload.get("uids") or []) if isinstance(n, str) and n]
+
+
+def _bulk_result(done: int, skipped: list[str]) -> JSONResponse:
+    """Deleted what could go; an entry type or subject still in use stays, and the bar says why."""
+    if not done and not skipped:
+        return JSONResponse({"error": "nothing selected"}, status_code=400)
+    return JSONResponse({"ok": True, "count": done, "skipped": skipped})
+
+
+@field_settings_router.post("/entry-kinds/bulk-delete")
+async def bulk_delete_entry_kinds(request: Request, conn=Depends(get_db)):
+    """Several entry types at once (the bar on ?view=entry-types): each goes the way its own Delete does."""
+    names = await _bulk_names(request)
+    skipped = [f"{n}: {e['message']}" for n in names if (e := db.delete_entry_kind(conn, n))]
+    return _bulk_result(len(names) - len(skipped), skipped)
+
+
+@field_settings_router.post("/entry-subjects/bulk-delete")
+async def bulk_delete_entry_subjects(request: Request, conn=Depends(get_db)):
+    names = await _bulk_names(request)
+    skipped = [f"{n}: {e['message']}" for n in names if (e := db.delete_entry_subject(conn, n))]
+    return _bulk_result(len(names) - len(skipped), skipped)
+
+
+@field_settings_router.post("/fields/bulk-delete")
+async def bulk_delete_notebook_fields(request: Request, conn=Depends(get_db)):
+    """Built-in fields are never deleted, as in each row's own menu."""
+    uids, done = await _bulk_names(request), 0
+    for uid in uids:
+        existing = db.get_notebook_field_config(conn, uid)
+        if existing is not None and not existing["builtin"]:
+            db.delete_notebook_field_config(conn, uid)
+            done += 1
+    return _bulk_result(done, [])
+
+
 frontmatter_settings_router = APIRouter(prefix="/settings/frontmatter", tags=["notebook-frontmatter-settings"])
 
 
