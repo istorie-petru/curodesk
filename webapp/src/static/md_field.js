@@ -114,6 +114,10 @@
     wrap.append(live, rawBox);
     const label = area.getAttribute("aria-label") || (area.id && document.querySelector('label[for="' + area.id + '"]') || {}).textContent || "";
     const hadFocus = document.activeElement === area;
+    // Empty in a row, it says the row's quiet word ("Add"), as every other row does, never the note page's "Start writing..."
+    // (István 2027-01-02); a row that set its own words (cd.quiet) keeps them.
+    const row = area.closest(".vf-inline");
+    if (row && !row.style.getPropertyValue("--vf-empty")) wrap.style.setProperty("--vf-empty", JSON.stringify(area.placeholder || (window.t ? window.t("Add") : "Add")));
     area.classList.add("md-source");
     area.after(wrap);
     area.hidden = true;

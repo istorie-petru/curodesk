@@ -142,7 +142,11 @@
       key === "" ? round(t("Tidy the whole library"), "wand-sparkles", () => careRun()) : null,
       key === "missing" ? round(t("Look these up online"), "wand-sparkles", () => careRun(careShown())) : null,
       key === "duplicates" ? round(t("What counts as a double"), "sliders-horizontal", () => doublesWindow()) : null,
-      key === "articles" ? round(t("Articles by pages"), "sliders-horizontal", () => articlesWindow()) : null].filter(Boolean));
+      key === "articles" ? round(t("Articles by pages"), "sliders-horizontal", () => articlesWindow()) : null,
+      // Going through Review one at a time, and resolving all of it, are here and not in the body (István 2027-01-02); Resolve
+      // all stands in every view.
+      key === "" ? round(t("Review one by one"), "layers", () => reviewOneByOne()) : null,
+      round(t("Resolve all"), "check-check", () => resolveAll())].filter(Boolean));
   }
   let careShown = () => [];
   // What counts as a double, as Sound's "What counts as a copy": the same title always, then each of these unless turned off.
@@ -291,7 +295,8 @@
         rows: p.names.map((n, i) => ({ label: i ? t("Spelling") : t("Kept"), now: n.name + " · " + tn("%(num)s entry", "%(num)s entries", n.entries), found: i ? keep : keep, edit: i ? undefined : "into" })),
         short: { mark: "user", title: all.slice(1).join(", ") + " → " + keep, adds: [tn("%(num)s entry", "%(num)s entries", entries)] },
         applyLabel: t("Merge"),
-        apply: async (_, typed) => { const into = (typed && typed.into) || keep; const got = await call("mediaCareMerge", undefined, { names: all, into }); undoToast(t("Merged into %(a)s", { a: into }), got.change); }, skip };
+        apply: async (_, typed) => { const into = (typed && typed.into) || keep; const got = await call("mediaCareMerge", undefined, { names: all, into }); undoToast(t("Merged into %(a)s", { a: into }), got.change); },
+        resolve: () => call("mediaCareMerge", undefined, { names: all, into: keep }), skip };
     }
     if (p.kind === "seasons") {
       const picked = new Set(p.seasons.map((x) => x.uid));
@@ -312,6 +317,7 @@
           const got = await call("mediaJoinSeasons", { uid: p.show.uid }, { uids: [...picked] });
           seasonsJoined(p.show.uid, [...picked], got);
         },
+        resolve: () => call("mediaJoinSeasons", { uid: p.show.uid }, { uids: p.seasons.map((x) => x.uid) }),
         skip, skipLabel: t("Not its seasons") };
     }
     if (p.kind === "duplicate") {
@@ -331,6 +337,7 @@
           const got = await call("mediaCareMergeDoubles", undefined, { keep, others: p.entries.map((e) => e.uid).filter((u) => u !== keep) });
           cd.toast(tn("%(num)s double merged into the one kept", "%(num)s doubles merged into the one kept", got.merged), { level: "quiet" });
         },
+        resolve: () => call("mediaCareMergeDoubles", undefined, { keep: (p.entries.find((e) => e.files) || e0).uid, others: p.entries.map((e) => e.uid).filter((u) => u !== (p.entries.find((e) => e.files) || e0).uid) }),
         skip, skipLabel: t("Not doubles") };
     }
     const names = Object.keys(p.fields).filter((k) => p.fields[k] !== "" && !(Array.isArray(p.fields[k]) && !p.fields[k].length));
@@ -347,11 +354,9 @@
       apply: async (picked, typed) => {
         const got = await call("mediaCareApply", undefined, { picks: [{ uid: p.uid, fields: picked || names, values: typed && Object.keys(typed).length ? typed : undefined }] });
         undoToast(tn("Details written to %(num)s entry", "Details written to %(num)s entries", got.applied), got.change);
-      }, skip };
+      }, pick: { uid: p.uid, fields: names }, skip };
   }
-  // Review, kept calm (István 2026-12-21, "too crowded"): one line of where things stand, then the proposals as plain rows;
-  // a row opens the one-at-a-time window, its ✓ and × show on hover.
-  // Proposals as plain rows: a row opens the one-at-a-time window, its × and ✓ show on hover (always on touch).
+  // Proposals as plain rows (Review kept calm, István 2026-12-21): a row opens the one-at-a-time window, a right click applies or skips.
   // A row leaves at once after its answer and the kept copy forgets it, so coming back shows no stale row.
   function quietList(items, title, section) {
     const oneByOne = (start) => cdCareReview.open({ title, items, start, onDone: (n) => { if (n) again(); } });
@@ -364,21 +369,67 @@
       row.classList.add("is-leaving");
       try { await work(); drop(p.key); row.remove(); again(); } catch (e) { row.classList.remove("is-leaving"); failed(); }
     };
-    const iconBtn = (label, name, onclick, cls) => h("button", { type: "button", class: "icon-btn " + (cls || ""), title: label, "aria-label": label, onclick: (e) => { e.stopPropagation(); onclick(); } }, icon(name));
+    // No buttons in the body (István 2027-01-02): a click goes through them one at a time from this row (its window has Apply and
+    // Skip), a right click applies or skips it at once.
     return h("div", { class: "plk-quiet-list" }, items.map((p, i) => {
       const direct = p.apply && !p.body && (p.rows || []).every((r) => !r.name);
-      const row = h("div", { class: "plk-quiet-row", tabindex: "0", role: "button", onclick: () => oneByOne(i), onkeydown: (e) => { if (e.key === "Enter" && e.target === row) oneByOne(i); } },
+      const row = h("div", { class: "plk-quiet-row", tabindex: "0", role: "button", title: t("Review one by one"), onclick: () => oneByOne(i), onkeydown: (e) => { if (e.key === "Enter" && e.target === row) oneByOne(i); } },
         ...(() => {
           const q = p.short || { title: p.title, sub: p.sub, adds: [] };
           return [q.thumb ? h("img", { class: "plk-quiet-thumb", src: q.thumb, alt: "", loading: "lazy" }) : h("span", { class: "plk-quiet-thumb" }, icon(q.mark || "book")),
             h("span", { class: "plk-quiet-text" }, h("span", { class: "plk-quiet-title" }, q.title), q.sub ? h("span", { class: "plk-quiet-sub" }, q.sub) : null),
             h("span", { class: "plk-quiet-adds" }, (q.adds || []).map((a) => h("span", { class: "plk-quiet-add" }, a)))];
-        })(),
-        h("span", { class: "plk-quiet-acts" },
-          iconBtn(p.skipLabel || t("Skip"), "x", () => act(p, row, p.skip)),
-          direct ? iconBtn(p.applyLabel || t("Apply"), "check", () => act(p, row, p.apply), "is-yes") : iconBtn(t("Review"), "chevron-right", () => oneByOne(i))));
+        })());
+      cd.contextMenu(row, () => ({ entries: [
+        { label: t("Review one by one"), icon: "layers", onSelect: () => oneByOne(i) },
+        ...(direct || p.resolve || p.pick ? [{ label: p.applyLabel || t("Apply"), icon: "check", onSelect: () => act(p, row, direct ? p.apply : () => resolveOne(p)) }] : []),
+        { label: p.skipLabel || t("Skip"), icon: "x", onSelect: () => act(p, row, p.skip) }] }));
       return row;
     }));
+  }
+  // One proposal as Resolve all takes it: what it found, as found (a double keeps the copy with a file, seasons join all).
+  const resolveOne = (p) => (p.pick ? call("mediaCareApply", undefined, { picks: [p.pick] }) : p.resolve());
+  // Going through Review from the top bar: the proposals as the page last drew them, else as the server says now.
+  async function reviewOneByOne() {
+    let o = careCached("");
+    try { if (!o) o = await careList(""); } catch (e) { failed(); return; }
+    const items = o.proposals.map(careItem);
+    if (!items.length) { cd.toast(t("Nothing waits for a yes."), { level: "quiet" }); return; }
+    cdCareReview.open({ title: t("Review"), items, start: 0, onDone: (n) => { if (n) again(); } });
+  }
+  // Resolve all (István 2027-01-02), in every view of Library care: each proposal in Review takes what it found, as its Apply does
+  // without a change: details found are written in one go (one Undo), spellings of an author merged, seasons joined, and of each
+  // double the entry with a file is kept. History has each.
+  let resolving = false;
+  async function resolveAll() {
+    if (resolving) return;
+    let o;
+    try { o = await careList(""); } catch (e) { failed(); return; }
+    const items = o.proposals.map(careItem);
+    if (!items.length) { cd.toast(t("Nothing waits for a yes."), { level: "quiet" }); return; }
+    const doubles = o.proposals.filter((p) => p.kind === "duplicate").length;
+    const ok = await cd.confirm(tn("Resolve %(num)s proposal? It takes what was found.", "Resolve all %(num)s proposals? Each takes what was found.", items.length)
+      + (doubles ? " " + t("Of each double the entry with a file is kept and the others are deleted; their files go to the Bin.") : ""),
+      { confirmLabel: t("Resolve all"), danger: !!doubles });
+    if (!ok) return;
+    resolving = true;
+    let done = 0, missed = 0, change = "";
+    const picks = items.filter((p) => p.pick), rest = items.filter((p) => !p.pick && p.resolve);
+    const bar = cd.toast({ title: t("Resolving all"), message: t("%(a)s of %(b)s", { a: 0, b: items.length }), icon: "check-check", progress: 0, persistent: true });
+    const step = () => bar.set({ title: t("Resolving all"), message: t("%(a)s of %(b)s", { a: done + missed, b: items.length }), icon: "check-check", progress: (done + missed) / items.length });
+    try {
+      if (picks.length) {
+        try { const got = await call("mediaCareApply", undefined, { picks: picks.map((p) => p.pick) }); done += picks.length; change = got.change || ""; } catch (e) { missed += picks.length; }
+        step();
+      }
+      for (const p of rest) {
+        try { await p.resolve(); done++; } catch (e) { missed++; }
+        step();
+      }
+    } finally { bar.dismiss(); resolving = false; }
+    careKept.clear();
+    undoToast(tn("%(num)s proposal resolved", "%(num)s proposals resolved", done) + (missed ? " · " + tn("%(num)s could not be", "%(num)s could not be", missed) : ""), rest.length ? "" : change);
+    again();
   }
   const careKey = (section, g) => (section === "seasons" ? g.key : section === "authors" ? "authors:" + g.names.map((n) => n.name).sort().join("|") : "dup:" + g.entries.map((e) => e.uid).sort().join(","));
   // Review, kept calm (István 2026-12-21, "too crowded"): one line of where things stand, then the proposals as plain rows.
@@ -1538,6 +1589,9 @@
   asked = new URLSearchParams(location.search).get("open") || "";
   if (asked) history.replaceState(null, "", location.pathname + location.hash);
   if (SEARCHED.includes(route().name)) { query = cd.searchKeep.read(); if (field) field.value = query; }  // a reload keeps the search
+  // Library care needs no library to draw its bar and its kept lists (István 2027-01-02: the bar came a few seconds late): it is
+  // drawn at once, and again when the library arrives only if something changed.
+  if (route().name === "care") { try { draw(); drawnAt = location.hash; } catch (e) { console.error(e); } }
   load();
   careFollow().catch(() => {});  // a run started before this page was opened is followed too
 })();

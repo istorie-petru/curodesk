@@ -122,6 +122,7 @@
         onclick: (e) => { e.stopPropagation(); S.openMenu(e.currentTarget, primary.more); } }, icon("chevron-down")))) : go;
     if (split !== go) go.classList.add("btn-split-main");
     m.body.append(...body.filter(Boolean));
+    if (cd.longApart) cd.longApart(m.body); // a long text in a card of its own (kit rows.js)
     // `done`: the window edits something that exists, so Done saves and X leaves (asking first when something was typed).
     m.footer.append(primary && !done ? h("button", { type: "button", class: "btn ghost", onclick: () => close() }, "Cancel") : "", ...secondary, spacer(), primary ? "" : h("button", { type: "button", class: "btn primary modal-done", onclick: () => close() }, "Done"));
     if (split) m.footer.append(split);
@@ -392,17 +393,18 @@
   const proposals = {
     genre: (s) => ({ key: "genre:" + s.from.join("|") + ">" + s.to, icon: "tags", title: "Merge " + s.from.map(q).join(", ") + " into " + q(s.to),
       hint: "The same genre, spelled differently · " + many(s.songs, "song") + " change", label: window.t("Merge"), work: () => setGenre(s.from, s.to),
+      resolve: () => change("musicCareChangeGenres", { from: s.from, to: s.to }),
       deck: { rows: [{ label: window.t("Genre"), now: s.from.join(", "), found: s.to, edit: "to" }], apply: (_, typed) => setGenre(s.from, (typed && typed.to) || s.to) } }),
     artist: (s) => ({ key: "artist:" + s.kind + ":" + s.from.join("|") + ">" + s.to, icon: s.kind === "guests" ? "users" : "user",
       title: s.kind === "guests" ? "Keep " + q(s.to) + " as the artist of " + q(s.from[0]) : "Write " + s.from.map(q).join(", ") + " as " + q(s.to),
       hint: (s.kind === "guests" ? "The guests move to the ARTISTS tag" : s.kind === "alike" ? "Probably one artist, written two ways" : "One artist, spelled differently") + " · " + many(s.uids.length, "song"),
-      label: window.t("Apply"), work: () => setArtist(s, s.to),
+      label: window.t("Apply"), work: () => setArtist(s, s.to), resolve: () => change("musicCareChangeArtists", { kind: s.kind, from: s.from, to: s.to }),
       deck: { why: s.kind === "alike" ? window.t("Probably one artist, written two ways") : "", rows: [{ label: window.t("Artist"), now: s.from.join(", "), found: s.to, edit: "to" }],
         apply: (_, typed) => setArtist(s, (typed && typed.to) || s.to) } }),
     wrong: (list) => ({ key: "wrong:" + list.map((w) => w.change).join(","), icon: "rotate-ccw",
       title: "Put back " + many(list.length, "song") + " matched to another song or album",
       hint: "A MusicBrainz match changed " + (list.length === 1 ? q(list[0].was.title) + " into " + q(list[0].title) + " on " + q(list[0].album) : "their title or album to ones they are not") + " · they get their own details back",
-      label: window.t("Review"), work: () => wrongWindow(list),
+      label: window.t("Review"), work: () => wrongWindow(list), resolve: () => change("musicCarePutBack", { changes: list.map((w) => w.change) }),
       deck: { applyLabel: window.t("Put them all back"), apply: async () => { const got = await changing("Putting songs back", () => change("musicCarePutBack", { changes: list.map((w) => w.change) })); await applied(many(got.changed, "song") + " put back"); },
         rows: list.map((w) => ({ label: window.t("Song"), now: w.title + " · " + w.artist + (w.album ? " · " + w.album : ""), found: w.was.title + " · " + w.was.artist + (w.was.album ? " · " + w.was.album : "") })) } }),
     duplicate: (g) => {
@@ -410,6 +412,7 @@
       const name = "keep-" + Math.random().toString(36).slice(2);
       return { key: "dup:" + g.map((s) => s.uid).sort().join(","), icon: "copy", title: g[0].title + " · " + g[0].artist,
         hint: g.length + " copies: " + g.map((s) => s.format).join(", ") + " · keep one, the others go to the bin", label: window.t("Review"), work: () => duplicateWindow(g),
+        resolve: () => change("musicCareTrash", { ids: g.slice(1).map((s) => s.uid), keep: g[0].uid }),
         deck: { applyLabel: window.t("Keep it, bin the others"), why: window.t("The copy kept takes over the playlists, plays and like of the others, which go to the bin and can be put back."),
           body: () => h("div", { class: "cr-choices" }, g.map((s, i) => h("label", { class: "cr-choice" }, h("input", { type: "radio", name, checked: i === 0, onchange: () => { keep = s.uid; } }),
             h("span", {}, h("strong", {}, s.format.toUpperCase() + " · " + (s.size / 1048576).toFixed(1) + " MB · " + clock(s.duration)), h("small", {}, s.path + " · " + many(s.plays, "play") + (s.favourite ? " · ♥" : "")))))),
@@ -422,19 +425,50 @@
       items: items.map((p) => ({ key: p.key, title: p.title, sub: p.hint, why: p.deck.why || "", rows: p.deck.rows, body: p.deck.body,
         applyLabel: p.deck.applyLabel || p.label, apply: p.deck.apply || (() => p.work()), skip: async () => skip(p.key, true) })) });
   }
+  // No buttons in the body (István 2027-01-02): a proposal is a plain row; a click goes through them one at a time from it (Apply and
+  // Skip are that window's), a right click applies or skips it at once. Going through all, and resolving all, are in the top bar.
   function proposalCard(items, title) {
     const open = items.filter((p) => !skipped().has(p.key));
     if (!open.length) return [];
     const { badge, label } = S.look;
     const card = h("div", { class: "card snd-care-proposals" }, open.map((p, i) => {
-      const text = h("button", { type: "button", class: "snd-proposal-text", title: window.t("Review one by one"), onclick: () => oneByOne(open, i) }, label(p.title, p.hint));
-      const row = h("div", { class: "settings-field-row" }, badge(p.icon), text, h("span", { class: "spacer" }),
-        h("button", { type: "button", class: "btn ghost", onclick: () => { skip(p.key, true); row.remove(); if (!card.children.length) S.render(); } }, "Skip"),
-        btn(p.label, p.label === "Review" ? "eye" : "check", p.work, "btn primary"));
+      const row = h("div", { class: "settings-field-row snd-proposal-row", tabindex: "0", role: "button", title: window.t("Review one by one"),
+        onclick: () => oneByOne(open, i), onkeydown: (e) => { if (e.key === "Enter" && e.target === row) oneByOne(open, i); } }, badge(p.icon), label(p.title, p.hint));
+      cd.contextMenu(row, () => S.menuItems([
+        [window.t("Review one by one"), () => oneByOne(open, i), { icon: "layers" }],
+        ...(p.resolve ? [[p.label === "Review" ? window.t("Apply what it proposes") : p.label, async () => {
+          try { await p.resolve(); await redraw(); } catch (e) { failed(e); }
+        }, { icon: "check" }]] : []),
+        [window.t("Skip"), () => { skip(p.key, true); row.remove(); if (!card.children.length) S.render(); }, { icon: "x" }]]));
       return row;
     }));
-    return [h("div", { class: "section-row", role: "heading", "aria-level": "2" }, h("span", { class: "section-row-title" }, title), h("span", { class: "section-row-count" }, String(open.length)),
-      h("span", { class: "spacer" }), h("button", { type: "button", class: "btn btn-sm", onclick: () => oneByOne(open, 0) }, icon("layers"), " " + window.t("One by one"))), card];
+    return [h("div", { class: "section-row", role: "heading", "aria-level": "2" }, h("span", { class: "section-row-title" }, title), h("span", { class: "section-row-count" }, String(open.length))), card];
+  }
+  // Everything Review proposes, from whichever view asks (the top bar's Resolve all is in every view).
+  async function proposalsNow() {
+    const [dup, gen, art, wrong] = await Promise.all([ask("musicCareDuplicates"), ask("musicCareGenres"), ask("musicCareArtists"), ask("musicCareWrongMatches").catch(() => ({ songs: [] }))]);
+    return [...(wrong.songs.length ? [proposals.wrong(wrong.songs)] : []), ...dup.groups.map(proposals.duplicate), ...gen.suggestions.map(proposals.genre), ...art.suggestions.map(proposals.artist)];
+  }
+  let resolving = false;
+  // Resolve all (István 2027-01-02): every proposal not skipped takes what it proposes, as Apply in the one-at-a-time window does
+  // without a change (a double keeps its first copy, the others go to the bin); one read of the music after, History puts each back.
+  async function resolveAll() {
+    if (resolving) return;
+    let open;
+    try { open = (await proposalsNow()).filter((p) => !skipped().has(p.key) && p.resolve); } catch (e) { failed(e); return; }
+    if (!open.length) { toast(window.t("Nothing waits for a yes")); return; }
+    const doubles = open.some((p) => p.key.startsWith("dup:"));
+    const yes = await cd.confirm([window.t("Resolve all %(n)s? Each one takes what it proposes.", { n: open.length }),
+      doubles ? window.t("Of each double the first copy is kept; the others go to the bin.") : "", window.t("History puts each back.")].filter(Boolean).join(" "),
+      { confirmLabel: window.t("Resolve all") });
+    if (!yes) return;
+    resolving = true;
+    let done = 0, missed = 0;
+    try {
+      await S.each(window.t("Resolving all"), open, async (p) => { try { await p.resolve(); done++; } catch (e) { missed++; } });
+      await redraw();
+    } finally { resolving = false; }
+    toast(window.t("%(n)s resolved", { n: done }) + (missed ? ", " + window.t("%(n)s could not be", { n: missed }) : ""), { actionLabel: window.t("History"), onAction: () => go("changes") });
   }
 
   // ---------------------------------------------------------------- work that goes on by itself on the server
@@ -462,6 +496,7 @@
       ask("musicCareWrongMatches").catch(() => ({ songs: [] })), ask("musicCareOrigins").catch(() => ({ artists: [], albums: [] }))]);
     const bare = sum.bare, lyr = { counts: sum.lyrics }, albumCount = sum.albums, matched = sum.matched;
     const items = [...(wrong.songs.length ? [proposals.wrong(wrong.songs)] : []), ...dup.groups.map(proposals.duplicate), ...gen.suggestions.map(proposals.genre), ...art.suggestions.map(proposals.artist)];
+    body.ccItems = items.filter((p) => !skipped().has(p.key));
     const hidden = items.filter((p) => skipped().has(p.key)).length;
     const total = (sum.lyrics.synced + sum.lyrics.plain + sum.lyrics.none) || 1, share = (n) => Math.round((n / total) * 100) + "%";
     const tile = (label, figure, sub, href) => h("a", { class: "snd-figure", href: "#/care/" + href }, h("span", { class: "snd-sub" }, label), h("strong", {}, String(figure)), h("span", { class: "snd-sub" }, sub));
@@ -478,7 +513,7 @@
         tile("With lyrics", share(lyr.counts.synced + lyr.counts.plain), share(lyr.counts.synced) + " timed", "lyrics"),
         tile("Albums matched", matched + " of " + albumCount, "on MusicBrainz", "albums")),
       ...(cards.length ? cards : [h("div", { class: "snd-care-done", role: "status" }, h("span", { class: "snd-care-done-mark" }, icon("check")), h("span", { class: "snd-care-done-title" }, "All caught up"))]),
-      hidden ? h("button", { type: "button", class: "btn ghost btn-sm", onclick: () => { items.forEach((p) => skip(p.key, false)); S.render(); } }, icon("rotate-ccw"), " Show " + many(hidden, "skipped proposal")) : null,
+      hidden ? h("button", { type: "button", class: "snd-care-link", onclick: () => { items.forEach((p) => skip(p.key, false)); S.render(); } }, "Show " + many(hidden, "skipped proposal")) : null,
       ...(later.length ? group("Also worth a look", ...later) : [])].filter(Boolean));
     const card = body.querySelector(".snd-care-proposals");
     body.ccFilter = (words) => card && [...card.children].forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(words.trim().toLowerCase()); });
@@ -938,6 +973,8 @@
     if (turn !== page.turn) return;
     page.action = next.ccAction;
     page.rules = next.ccRules;
+    page.items = next.ccItems || null;
+    remember(key, page);
     if (next.innerHTML !== page.mark) {
       page.mark = next.innerHTML;
       page.filter = next.ccFilter;
@@ -953,15 +990,28 @@
   const picker = (cls, current, list) => h("button", { type: "button", class: "btn ghost btn-sm " + cls, "aria-haspopup": "true", "aria-label": "View: " + SECTIONS[current][0],
     onclick: (e) => S.openMenu(e.currentTarget, list()) }, h("span", {}, SECTIONS[current][0]), icon("chevron-down"));
   const round = (label, name, work) => h("button", { type: "button", class: "icon-btn snd-round", title: label, "aria-label": label, onclick: (e) => work(e.currentTarget) }, icon(name));
+  // What each view's bar held last time, kept on this device, so the bar is whole at the first paint and does not grow a button a
+  // few seconds later when the view's lists arrive (István 2027-01-02).
+  const BAR = "cc-sound-care-bar";
+  const barKept = () => { try { return JSON.parse(localStorage.getItem(BAR) || "{}"); } catch (e) { return {}; } };
+  function remember(key, page) {
+    const all = barKept(), now = { action: page.action ? { label: page.action.label, icon: page.action.icon } : null, rules: !!page.rules };
+    if (JSON.stringify(all[key]) === JSON.stringify(now)) return;
+    all[key] = now;
+    try { localStorage.setItem(BAR, JSON.stringify(all)); } catch (e) { /* storage blocked */ }
+  }
   function bar(key, page) {
-    const { action, rules } = page;
+    const drawn = page.mark !== null, before = barKept()[key] || {};
+    const action = drawn ? page.action : page.action || before.action, rules = drawn ? page.rules : page.rules || before.rules;
     // Drawn again only when something in it changed, so an open menu and the keyboard's place stay.
     const mark = [key, action && action.label, !!rules].join("|");
-    // One picker for every view, no tabs (István 2026-12-22): the tabs only group its list.
+    // One picker for every view, no tabs (István 2026-12-22): the tabs only group its list. Resolve all stands in every view.
     S.header(mark,
       picker("snd-pick-all", key, () => TABS.flatMap(([, list], i) => [...(i ? [null] : []), ...entries(list, key)])),
+      key === "" ? round(window.t("Review one by one"), "layers", async () => { const open = (pages.get("") || {}).items || (await proposalsNow()).filter((p) => !skipped().has(p.key)); if (open.length) oneByOne(open, 0); else toast(window.t("Nothing waits for a yes")); }) : null,
       action ? round(action.label, action.icon, (anchor) => { const now = pages.get(key).action; if (now) { if (now.menu) S.openMenu(anchor, now.menu()); else now.work(); } }) : null,
-      rules ? round("Rules for this view", "sliders-horizontal", () => pages.get(key).rules()) : null);
+      rules ? round("Rules for this view", "sliders-horizontal", () => { const now = pages.get(key).rules; if (now) now(); }) : null,
+      round(window.t("Resolve all"), "check-check", () => resolveAll()));
   }
   S.careSearch = (words) => {
     const page = pages.get(shownKey());

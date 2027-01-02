@@ -73,7 +73,7 @@ const got = [];
 const kinds = [{ label: "Upload", active: true }, { label: "Without a file" }];
 cd.window.choose({ title: "Add to Tracker", label: "Drop", accept: ".epub", folders: true, kinds, swapped: true, onFiles: (f, left) => got.push([f, left]) });
 const w = opened[0], box = made[0];
-const out = { kind: w.o.kind, tabs: w.o.kinds.length, swapped: w.o.swapped, folderButton: w.o.body.filter(Boolean).length, large: box.attrs.large };
+const out = { kind: w.o.kind, tabs: w.o.kinds.length, swapped: w.o.swapped, body: w.o.body.filter(Boolean).length, folderInFooter: w.o.footer.filter(Boolean).some((b) => b.props && /upload-folder/.test(b.props.class || "")), large: box.attrs.large };
 box.onFiles([], 0);
 out.openAfterNothing = w.closed === null;
 box.onFiles([{ name: "a.epub" }, { name: "b.epub" }], 1);
@@ -83,7 +83,7 @@ console.log(JSON.stringify(out));
 
 
 def test_the_upload_tab_closes_its_window_and_sends_the_chosen_files(tmp_path):
-    """cd.window.choose (ui/kit/upload.js), the Upload tab of Tracker's and Music's + windows: a drop zone and Upload a folder;
+    """cd.window.choose (ui/kit/upload.js), the Upload tab of Tracker's and Music's + windows: a drop zone as its only body (no buttons in the body, István 2027-01-02) and Choose a folder in the footer;
     choosing files closes the window and hands them on to be sent in the background. Drawn in node with stand-ins for the browser."""
     import json
     import shutil
@@ -99,7 +99,7 @@ def test_the_upload_tab_closes_its_window_and_sends_the_chosen_files(tmp_path):
     done = subprocess.run([node, str(script), str(upload)], capture_output=True, text=True, timeout=30)
     assert done.returncode == 0, done.stderr
     got = json.loads(done.stdout)
-    assert got["kind"] == "upload" and got["tabs"] == 2 and got["swapped"] is True and got["folderButton"] == 2 and got["large"] is True
+    assert got["kind"] == "upload" and got["tabs"] == 2 and got["swapped"] is True and got["body"] == 1 and got["folderInFooter"] is True and got["large"] is True
     assert got["openAfterNothing"] is True
     assert got["closed"] is True and got["sent"] == [[["a.epub", "b.epub"], 1]]
 

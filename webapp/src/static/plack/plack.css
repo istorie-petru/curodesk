@@ -259,10 +259,6 @@ body.plk-playing .toast-stack{z-index:100;}
 .plk-quiet-text{display:flex; flex-direction:column; gap:1px; flex:1; min-width:0;}
 .plk-quiet-title{color:var(--fg-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .plk-quiet-sub{font-size:var(--text-xs); color:var(--fg-tertiary, var(--fg-secondary)); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.plk-quiet-acts{display:flex; gap:2px; flex:none; opacity:0; transition:opacity var(--dur-fast) var(--ease-standard);}
-.plk-quiet-row:hover .plk-quiet-acts, .plk-quiet-row:focus-within .plk-quiet-acts{opacity:1;}
-.plk-quiet-acts .is-yes{color:var(--plack, #8E3B5A);}
-@media (hover:none){ .plk-quiet-acts{opacity:1;} }
 .plk-quiet-link{margin-top:var(--space-3); padding:0; border:0; background:none; font:inherit; font-size:var(--text-sm); color:var(--fg-secondary); cursor:pointer;}
 .plk-quiet-link:hover{color:var(--fg-primary); text-decoration:underline;}
 .plk-proposals .plk-proposal{gap:var(--space-3);}

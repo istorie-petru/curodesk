@@ -352,11 +352,13 @@
     let w = null;
     const take = (files, skipped) => { if (!files.length && !skipped) return; w.close(true); o.onFiles(files, skipped || 0); };
     box.onFiles = (files, skipped) => take(box.input.ccFiles || files, skipped); // a dropped folder keeps where each file sat
-    const folder = o.folders ? h("button", { type: "button", class: "btn ghost upload-folder", onclick: async () => {
+    // No buttons in the body (István 2027-01-02): the drop zone is the body, choosing a whole folder sits in the footer.
+    const folder = o.folders ? h("button", { type: "button", class: "btn upload-folder", onclick: async () => {
       const all = await cd.chooseFiles({ accept: o.accept, folder: true });
       if (all.length) take(all, 0);
-    } }, icon("folder"), " ", tr("Upload a folder")) : null;
-    w = cd.window({ title: o.title, kind: "upload", kinds: o.kinds, swapped: o.swapped, body: [box, folder], cancel: tr("Cancel") });
+    } }, icon("folder"), " ", tr("Choose a folder")) : null;
+    w = cd.window({ title: o.title, kind: "upload", kinds: o.kinds, swapped: o.swapped, body: [box],
+      footer: [h("button", { type: "button", class: "btn ghost", onclick: () => w.close() }, tr("Cancel")), h("span", { class: "spacer" }), folder] });
     requestAnimationFrame(() => box.input.focus({ preventScroll: true }));
     return w;
   };

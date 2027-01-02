@@ -1262,5 +1262,8 @@
     if (!started && tries === 0) view.replaceChildren(empty("Waiting for the server…"));  // at the first failure, not a blank page meanwhile
     setTimeout(() => fresh(tries + 1), Math.min(1500 * (tries + 1), 15000));
   });
+  // Library care needs no songs to draw its bar and its lists (István 2027-01-02: its top bar came a few seconds late, after the whole
+  // library): it is drawn as soon as the scripts ran; the library follows and draws it again only if something changed.
+  scriptsRan.then(() => { if (!started && route().name === "care") { try { render(); } catch (e) { console.error(e); } } });
   Promise.all([keptLibrary(), scriptsRan]).then(([kept]) => { if (kept && !started) { take(kept); start(); } }).finally(() => fresh(0));
 })();

@@ -5941,6 +5941,16 @@ main.explorer-page .explorer-info-title{text-align:center; justify-content:cente
 .modal:has(.modal-body [data-modal-full]) .modal-header > .modal-header-menu{right:84px;}
 .modal:has(.modal-body [data-modal-full]) .modal-header:has(> .modal-header-menu){padding-right:120px;}
 #modal-overlay.is-docked .modal-header > .modal-header-menu{top:16px;}
+/* A heading with a second line (a contact's or an organisation's window) keeps its ⋯ in the heading row, where it stood centred on
+   both lines, lower than the × (István 2027-01-02): it takes the ×'s line instead, in a window and in the docked panel. */
+#modal-dialog .detail-heading-row > .modal-header-menu{position:absolute; top:12px; right:48px; z-index:2;}
+/* The docked panel is a right sidebar, so its head reads as every side panel's (.cd-side-head, István 2027-01-02): ⋯ and × side by
+   side as one pair, on the line of the picture and the title, not floating apart at the top. */
+#modal-overlay.is-docked #modal-dialog .detail-header-inner{position:static;}
+#modal-overlay.is-docked #modal-dialog .detail-heading-row > .modal-header-menu, #modal-overlay.is-docked #modal-dialog:has(.detail-heading-row > .modal-header-menu) .modal-close{top:22px;}
+#modal-overlay.is-docked #modal-dialog .detail-heading-row > .modal-header-menu{right:44px;}
+#modal-overlay.is-docked #modal-dialog .detail-heading-row:has(> .modal-header-menu){padding-right:24px;}
+#modal-dialog .detail-heading-row:has(> .modal-header-menu){padding-right:40px;} /* the title stops before the ⋯ */
 .detail-heading-row .modal-header-menu{margin:0;}
 .detail-header-inner .detail-heading-row .action-menu-trigger{color:#fff;}
 .settings-window-card.vi-rows .vi-row:last-child{border-bottom:0;}
@@ -6696,6 +6706,28 @@ input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner
 .vf-row-text :is(.vf-v, .vf-inline .md-field) :is(p, li){line-height:1.55;}
 .vf-row-text .vf-inline .md-field{--nb-min-height:1.55em; min-height:0; padding:0; border:0;} /* through the variable: the editor's own rule (notebook_tiptap.css) names an id, so a plain min-height here lost and every box stood three lines high */
 .vf-row-text .vf-inline .md-field .tiptap{min-height:1.55em; height:auto; max-height:60vh; overflow-y:auto; padding:0; margin:0;}
+/* ---- The long text row (István 2027-01-02: "multiple rows text inputs need to have a deliberate view"; the old one showed a
+   "Start writing..." line with no label, and a long word pushed the whole window sideways once written) ----
+   One look for every text of several lines (Description, Notes, About, Lyrics), shown or written: its label on a line of its own at
+   the top, the text under it across the whole row, in the same size, line height, left edge and padding either way, so a click shows
+   only the caret (the rule of 2026-12-22, choice A). Words break at the row's edge instead of widening it; past twelve lines the text
+   scrolls inside, open or shut. A row alone in its section (Notes) has the section's heading for a label. */
+.vi-row:is(.vf-row-text, .vi-row-long){grid-template-columns:minmax(0, 1fr); align-items:start; row-gap:2px; min-height:0; padding:10px 0 12px;}
+.vi-row:is(.vf-row-text, .vi-row-long) > .vi-k{display:flex; grid-column:1; grid-row:1; min-height:20px; font-size:var(--text-sm);}
+.vi-row.vf-row-text:only-child > .vi-k{display:none;}
+.vi-apart-group:not(:has(.vi-row:not([hidden], .is-unset))){display:none;} /* its row hidden or waiting in Add a detail */
+.vi-row.vf-row-text > :is(.vf-v, .vf-inline){grid-column:1; grid-row:2; min-width:0; min-height:1.55em; margin:0; padding:0;}
+.vi-row.vf-row-text.is-open > .vf-v{display:none;}
+.vi-row.vi-row-long > .vi-v, .vi-row.vi-row-long > .vi-v.is-editing{grid-column:1; grid-row:2; display:block; min-width:0; min-height:calc(1.55em + 8px); margin:0 calc(var(--space-2) * -1); padding:4px var(--space-2);}
+.vi-row.vi-row-long > .vi-v.is-editing{background:none;}
+.vi-row:is(.vf-row-text, .vi-row-long) :is(.vf-inline, .vi-display, .vi-edit, .field, .md-field, .md-live, .tiptap, p, li, textarea, .vi-text){min-width:0; max-width:100%; overflow-wrap:anywhere;}
+.vi-row:is(.vf-row-text, .vi-row-long) :is(.md-view, .vi-text, .detail-text){display:block; font-size:var(--text-base); line-height:1.55; white-space:pre-wrap;}
+.vi-row:is(.vf-row-text, .vi-row-long) .md-view{white-space:normal;}
+.vi-row:is(.vf-row-text, .vi-row-long) textarea:not([hidden]){display:block; width:100%; margin:0; padding:0 !important; border:0; font:inherit; font-size:var(--text-base); line-height:1.55; field-sizing:content; min-height:1.55em !important; resize:none;}
+.vi-row:is(.vf-row-text, .vi-row-long) :is(.vi-display, textarea:not([hidden]), .vf-inline .md-field .tiptap.tiptap){max-height:calc(12 * 1.55em); overflow-y:auto;}
+.vi-row:is(.vf-row-text, .vi-row-long) .vi-display{display:block;}
+/* The last row a card shows draws no line under it, even with hidden or unset rows after it (the playlist's Fill by rules). */
+.vi-rows > .vi-row:not(:has(~ .vi-row:not([hidden], .is-unset))){border-bottom:0;}
 
 /* ---- Pictures from Pineart (ui/kit/pictures.js): a scrolling list in columns, each picture whole in its own shape (between
    0.7 and 1.4), a fixed 10px gap, two columns on a phone and more on a wider screen. The rows are 4px and pictures.js gives
