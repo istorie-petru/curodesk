@@ -96,7 +96,7 @@ def feed_collections(conn: sqlite3.Connection, _a: dict[str, Any]) -> dict[str, 
 def save_feed_collection(conn: sqlite3.Connection, a: dict[str, Any]) -> dict[str, Any]:
     from .plugins.curocast import collections as feeds_collections
 
-    body = {k: a[k] for k in ("name", "icon", "keywords", "sources", "add", "leave") if k in a}
+    body = {k: a[k] for k in ("name", "icon", "keywords", "kinds", "sources", "add", "leave") if k in a}
     if a.get("uid"):
         return _guard(lambda: feeds_collections.change(conn, a["uid"], body))
     if body.keys() & {"add", "leave"}:
@@ -650,15 +650,16 @@ def tools(Tool: type, s: Callable[..., dict[str, Any]]) -> list[Any]:  # noqa: N
               "shape_pick": s("articles, pictures, episodes, videos or posts; empty: guessed."),
               "every_pick": num("Minutes between fetches: 0 (by itself), 15, 60, 180, 720 or 1440.")}, ("uid",), run(edit_feed), scope="write:feeds"),
         Tool("list_feed_collections", "List feed collections",
-             "The Feeds collections (one stream from several feeds and podcasts): name, icon, keywords, the sources picked by hand, the "
-             "sources its keywords bring by themselves (by_keyword) and how many articles or episodes are new.",
+             "The Feeds collections (one stream from several feeds and podcasts): name, icon, keywords, kinds, the sources picked by hand, the "
+             "sources its keywords or kinds bring by themselves (by_keyword) and how many articles or episodes are new.",
              {}, (), run(feed_collections), scope="read:feeds"),
         Tool("save_feed_collection", "Make or change a feed collection",
              "Makes a Feeds collection, or changes the one with uid. icon is a Lucide icon name (newspaper, landmark, mic...). keywords fill it by "
-             "themselves: every feed or podcast whose keyword is one of them joins it, now and when followed later. sources replaces the "
+             "themselves: every feed or podcast whose keyword is one of them joins it, now and when followed later; kinds do the same for every feed of that kind (videos gathers every YouTube feed). sources replaces the "
              "hand-picked feeds and podcasts; add and leave put some in or take some out. Collections cannot be deleted here.",
              {"uid": s("The collection to change; left out, a new one is made."), "name": s("Its name (needed for a new one)."),
               "icon": s("A Lucide icon name; empty for the default."), "keywords": arr("Keywords that bring feeds by themselves (all of them; [] for none)."),
+              "kinds": arr("Kinds that bring feeds by themselves: articles, pictures, episodes, videos, posts, podcast (all of them; [] for none)."),
               "sources": arr("Feed and podcast uids picked by hand (all of them)."), "add": arr("Feed and podcast uids to put in."),
               "leave": arr("Feed and podcast uids to take out.")}, (), run(save_feed_collection), scope="write:feeds"),
         Tool("list_links", "List saved links", "Saved links, newest first, with title, keywords and note.",

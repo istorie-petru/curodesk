@@ -324,6 +324,18 @@ class FeedPlaceBody(Body):
     fraction: float = Field(description="the share scrolled, 0 to 1")
 
 
+class PodcastPlaceBody(Body):
+    position: float = Field(ge=0, description="seconds into the episode")
+    duration: float = Field(0, ge=0, description="seconds the audio really lasts, when the player knows")
+    ended: bool = Field(False, description="played to the very end")
+
+
+class PodcastEpisodeBody(Body):
+    played: Flag = None
+    new: Flag = None
+    starred: Flag = None
+
+
 class NewFeedBody(FeedBody):
     url: str = Field(description="a feed, or a page that has one")
 

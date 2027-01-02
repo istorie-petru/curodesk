@@ -133,7 +133,7 @@
   }
   const feedOf = (uid) => side.feeds.find((f) => f.uid === uid);
   const collectionOf = (uid) => (side.collections || []).find((c) => c.uid === uid);
-  const collectionIcon = (c) => c.icon || (c.keywords && c.keywords.length ? "sparkles" : "layers");
+  const collectionIcon = (c) => c.icon || (c.kinds && c.kinds.length === 1 ? KIND_ICONS[c.kinds[0]] : (c.keywords && c.keywords.length) || (c.kinds && c.kinds.length) ? "sparkles" : "layers");
   const gathered = (c) => c.sources.concat(c.by_keyword || []);
   const sourceOf = (uid) => feedOf(uid) || side.shows.find((s) => s.uid === uid);
   // What in a collection still calls moves with each article or episode quieted or called again.
@@ -218,16 +218,20 @@
   }
 
   function articleRow(a) {
-    const row = h("li", { class: "cst-row" + (quiet(a) ? " is-read" : "") + (a.uid === openUid ? " is-open" : ""), tabindex: "0", "data-uid": a.uid },
+    // A video (a YouTube channel's feed) never looks like an article in a mixed list (István 2027-01-02): its wide thumbnail with
+    // the play mark, "Video" beside the time, and a click opens its site.
+    const video = a.shape === "videos";
+    const row = h("li", { class: "cst-row" + (video ? " is-video" : "") + looks(a) + (a.uid === openUid ? " is-open" : ""), tabindex: "0", "data-uid": a.uid },
       h("div", { class: "cst-row-src" }, tile(a.source, a.source_title), h("span", {}, a.source_title || host(a.link))),
-      h("div", { class: "cst-row-time" }, a.starred ? h("span", { class: "cst-row-saved", title: t("Saved") }, icon("bookmark-check")) : null, ago(a.published)),
+      h("div", { class: "cst-row-time" }, a.starred ? h("span", { class: "cst-row-saved", title: t("Saved") }, icon("bookmark-check")) : null,
+        video ? h("span", { class: "cst-row-kind" }, icon("circle-play"), t("Video")) : null, ago(a.published)),
       h("div", { class: "cst-row-title" + (a.title ? "" : " is-post") }, a.title || a.summary || host(a.link)),  // a post has no title: its words are it
-      a.summary && a.title ? h("div", { class: "cst-row-text" }, a.summary) : null,
-      a.pictures ? h("img", { class: "cst-row-pic", src: pictureUrl(a, 0), alt: "", loading: "lazy", decoding: "async" }) : null);
+      a.summary && a.title && !video ? h("div", { class: "cst-row-text" }, a.summary) : null,
+      a.pictures ? h("span", { class: "cst-row-pic" }, h("img", { src: pictureUrl(a, 0), alt: "", loading: "lazy", decoding: "async" }), video ? h("span", { class: "cst-row-play" }, icon("play")) : null) : null);
     if (a.pictures) {
       row.classList.add("has-pic");
       // A picture that cannot be fetched (gone from its site) leaves the row as a row without one, never a broken image (FD-1)
-      row.querySelector(".cst-row-pic").addEventListener("error", (e) => { e.target.remove(); row.classList.remove("has-pic"); }, { once: true });
+      row.querySelector(".cst-row-pic img").addEventListener("error", () => { row.querySelector(".cst-row-pic").remove(); row.classList.remove("has-pic"); }, { once: true });
     }
     const go = () => (a.shape === "videos" ? watch(a) : openArticle(a));  // a video opens its site: Curo has no player
     row.addEventListener("click", go);
@@ -235,11 +239,20 @@
     return row;
   }
 
+  // How the page draws its list: a feed as its kind; a collection of one kind (István 2027-01-02: "Videos" gathering every YouTube
+  // feed) as that kind too; anything mixed as rows.
+  function pageLook() {
+    if (place.name === "feed") return feedOf(place.uid) || {};
+    const c = place.name === "col" ? collectionOf(place.uid) : null;
+    const all = c ? gathered(c).map(sourceOf).filter(Boolean) : [];
+    if (!all.length || all.some((x) => side.shows.includes(x)) || !all.every((x) => x.shape === all[0].shape)) return {};
+    return { shape: all[0].shape, pictures: all.every((x) => x.pictures) };
+  }
   function paintList() {
-    const here = place.name === "feed" ? feedOf(place.uid) || {} : {};
+    const here = pageLook();
     if (here.shape === "videos") return paintVideos();
     if (here.shape === "posts" && !openUid) return paintPosts();
-    if (here.pictures) return paintCards();
+    if (here.pictures) return paintCards(here);
     const list = h("section", { class: "cst-list", "aria-label": t("Articles") }, listHead());
     if (!items.length) {
       const none = query ? t("No articles match.") : place.name === "col" && !gathered(collectionOf(place.uid) || { sources: [1] }).length
@@ -307,6 +320,8 @@
   // Curocast's one rule (István 2026-12-26): opening is not reading. What was opened is seen: it stops calling (no dot, not counted)
   // yet stays unread; read is set by hand (or, for an episode, by hearing past three quarters of it).
   const quiet = (a) => a.read || a.seen;
+  // How a row looks (István 2027-01-02): grey only once marked read; opened (seen) loses its dot and nothing else.
+  const looks = (a) => (a.read ? " is-read" : a.seen ? " is-seen" : "");
   async function setItem(a, fields) {
     const before = { quiet: quiet(a), starred: a.starred };
     Object.assign(a, await call("POST", "/curocast/data/items/" + encodeURIComponent(a.uid), fields));
@@ -315,6 +330,15 @@
     paintSide();
   }
 
+  function readButton(a) {
+    const b = h("button", { type: "button", class: a.read ? "btn" : "btn primary", "aria-pressed": String(!!a.read) }, icon(a.read ? "circle-dot" : "check"), " ", a.read ? t("Mark unread") : t("Mark as read"));
+    b.addEventListener("click", async () => {
+      try { await setItem(a, { read: !a.read }); } catch (e) { fail(e); return; }
+      if (!a.read) cd.toast(t("Marked unread"), { level: "quiet" });
+      paintList();
+    });
+    return b;
+  }
   function reader(a) {
     if (a.shape === "videos") return videoPane(a);
     const link = safeUrl(a.link);
@@ -326,7 +350,7 @@
       link ? h("a", { class: "icon-btn", href: link, target: "_blank", rel: "noopener noreferrer", title: t("Open the page"), "aria-label": t("Open the page") }, icon("external-link")) : null);
     const when = [dayLabel(a.published), timeOf(a.published)].filter(Boolean).join(", ");
     const article = h("div", { class: "cst-article" },
-      h("div", { class: "cst-article-src" }, tile(a.source, a.source_title), h("span", {}, [a.source_title, when].filter(Boolean).join(" · "))),
+      h("div", { class: "cst-article-src" }, tile(a.source, a.source_title), h("span", { class: "cst-article-when" }, [a.source_title, when].filter(Boolean).join(" · "))),
       h("h2", {}, a.title || host(a.link)),
       a.author ? h("div", { class: "cst-article-by" }, a.author) : null);
     // An episode that carries its pages reads in the scroll reader; any other picture opens in the viewer.
@@ -337,9 +361,13 @@
     const foot = h("div", { class: "cst-article-foot" },
       comic ? h("button", { type: "button", class: "btn primary", onclick: () => readHere(a) }, icon("book-open"), " ", t("Read here (%(num)s pages)", { num: a.pictures })) : null,
       newer ? h("button", { type: "button", class: "btn primary", onclick: () => openArticle(newer) }, t("Next episode"), " ", icon("chevron-right")) : null,
-      link ? h("a", { class: comic || newer ? "btn" : "btn primary", href: link, target: "_blank", rel: "noopener noreferrer" }, icon("external-link"), " ", a.shape === "posts" ? t("Open the post") : t("Read on the site")) : null,
+      // Reading is marked here, in words (István 2027-01-02): opening an article never greys it; this does.
+      readButton(a),
+      link ? h("a", { class: "btn ghost", href: link, target: "_blank", rel: "noopener noreferrer" }, icon("external-link"), " ", a.shape === "posts" ? t("Open the post") : t("Open on the site")) : null,
       h("button", { type: "button", class: "btn ghost", onclick: () => toggleSave(a) }, icon(a.starred ? "bookmark-check" : "bookmark"), " ", a.starred ? t("Saved") : t("Save")));
-    article.append(lead || "", body, foot);
+    // The text comes first, its pictures after (István 2027-01-02: pictures came before the words and seemed to move while the text
+    // loaded). The lead picture waits for the text: shown only when the text carries none of its own.
+    article.append(comic && lead ? lead : "", body, foot);
     if (!comic) {
       body.classList.add("is-waiting");
       textOf(a).then((got) => {
@@ -347,10 +375,10 @@
         body.classList.remove("is-waiting");
         const shots = [];
         const made = prose(a, got.blocks || [], shots);
-        if (shots.length && lead) lead.remove();  // the text shows its pictures where they belong
+        if (lead && !shots.length) body.before(lead);
         body.replaceChildren(...(made.length ? made : [h("p", { class: "cst-line-sub" }, a.pictures ? "" : t("This feed sends no text with its articles."))]));
         const minutes = Math.round((got.words || 0) / 230);
-        if (minutes >= 2) article.querySelector(".cst-article-src span").append(" · " + t("%(m)s min", { m: minutes }));
+        if (minutes >= 2) article.querySelector(".cst-article-when").append(" · " + t("%(m)s min", { m: minutes }));
       }).catch(() => {
         // The excerpt stays; the reader says the rest did not come and offers it again, or the page itself (the foot's Read on the site).
         if (!body.isConnected) return;
@@ -383,7 +411,7 @@
         shots.push(at.n);
         const i = shots.length - 1;
         return h("button", { type: "button", class: "cst-text-pic", "aria-label": at.alt || t("Look at the picture"), onclick: () => viewer(shots.map((m) => ({ a, n: m })), i) },
-          h("img", { src: pictureUrl(a, at.n), alt: at.alt || "", loading: "lazy", decoding: "async" }));
+          h("img", { src: pictureUrl(a, at.n), alt: at.alt || "", loading: "lazy", decoding: "async", ...(at.w && at.h ? { width: String(at.w), height: String(at.h) } : {}) }));
       }
       if (tag === "a") { const href = safeUrl(at.href); return href ? h("a", { href, target: "_blank", rel: "noopener noreferrer" }, inner) : h("span", {}, inner); }
       if (!PROSE_TAGS.has(tag)) return h("span", {}, inner);
@@ -458,11 +486,11 @@
   function watch(a) {
     const link = safeUrl(a.link);
     if (link) window.open(link, "_blank", "noopener,noreferrer");
-    if (!quiet(a)) setItem(a, { seen: true }).then(() => { const card = view.querySelector('[data-uid="' + CSS.escape(a.uid) + '"]'); if (card) card.classList.add("is-read"); }).catch(() => {});
+    if (!quiet(a)) setItem(a, { seen: true }).then(() => { const card = view.querySelector('[data-uid="' + CSS.escape(a.uid) + '"]'); if (card) card.classList.add("is-seen"); }).catch(() => {});
   }
   function videoCard(a) {
     const link = safeUrl(a.link);
-    const card = h("a", { class: "cst-video" + (quiet(a) ? " is-read" : ""), "data-uid": a.uid, href: link || "#", target: "_blank", rel: "noopener noreferrer" },
+    const card = h("a", { class: "cst-video" + looks(a), "data-uid": a.uid, href: link || "#", target: "_blank", rel: "noopener noreferrer" },
       h("span", { class: "cst-video-art" }, a.pictures ? h("img", { src: pictureUrl(a, 0), alt: "", loading: "lazy", decoding: "async" }) : tile(a.source, a.source_title),
         h("span", { class: "cst-video-go" }, icon("external-link"))),
       h("span", { class: "cst-video-title" }, a.title || host(a.link)),
@@ -498,7 +526,7 @@
     const all = shots.concat(extra);
     const grid = extra.length ? h("div", { class: "cst-post-pics is-" + Math.min(extra.length, 4) }, extra.map((n) => h("button", { type: "button", class: "cst-text-pic", "aria-label": t("Look at the picture"),
       onclick: () => viewer(all.map((m) => ({ a, n: m })), all.indexOf(n)) }, h("img", { src: pictureUrl(a, n), alt: "", loading: "lazy", decoding: "async" })))) : null;
-    const post = h("article", { class: "cst-post" + (quiet(a) ? " is-read" : ""), "data-uid": a.uid },
+    const post = h("article", { class: "cst-post" + looks(a), "data-uid": a.uid },
       h("div", { class: "cst-post-head" }, tile(a.source, a.author || a.source_title),
         h("div", { class: "cst-post-who" }, h("span", {}, a.author || a.source_title), place.name === "feed" || !a.author ? null : h("small", {}, a.source_title)),
         h("span", { class: "cst-post-time" }, ago(a.published)),
@@ -519,7 +547,7 @@
         if (!x.isIntersecting) return;
         looked.unobserve(x.target);
         const a = items.find((i) => i.uid === x.target.dataset.uid);
-        if (a && !quiet(a)) setTimeout(() => { if (x.target.isConnected) setItem(a, { seen: true }).then(() => x.target.classList.add("is-read")).catch(() => {}); }, 1500);
+        if (a && !quiet(a)) setTimeout(() => { if (x.target.isConnected) setItem(a, { seen: true }).then(() => x.target.classList.add("is-seen")).catch(() => {}); }, 1500);
       }), { threshold: 0.6 });
       view.querySelectorAll(".cst-post:not(.is-read)").forEach((el) => looked.observe(el));
     }
@@ -535,18 +563,51 @@
   function cardOf(a) {
     // An episode with its pages reads in the scroll reader; a picture of a picture feed opens in the viewer, with the feed's others beside it.
     const look = () => { const all = items.filter((i) => i.pictures).map((i) => ({ a: i, n: 0 })); viewer(all, all.findIndex((x) => x.a === a)); };
-    const card = h("button", { type: "button", class: "cst-card" + (quiet(a) ? " is-read" : ""), "data-uid": a.uid, onclick: () => (!a.pictures ? openArticle(a) : a.shape === "pictures" ? look() : readHere(a)) },
+    const card = h("button", { type: "button", class: "cst-card" + looks(a), "data-uid": a.uid, onclick: () => (!a.pictures ? openArticle(a) : a.shape === "pictures" ? look() : readHere(a)) },
       h("span", { class: "cst-card-art" }, a.pictures ? h("img", { src: pictureUrl(a, 0), alt: "", loading: "lazy", decoding: "async" }) : tile(a.source, a.title),
         a.pictures > 1 ? h("span", { class: "cst-card-pages" }, t("%(num)s pages", { num: a.pictures })) : null),
       h("span", { class: "cst-card-title" }, a.title || host(a.link)),
       h("span", { class: "cst-card-sub" }, [a.read ? t("Read") : "", ago(a.published)].filter(Boolean).join(" · ")));
     return card;
   }
-  function paintCards() {
-    const f = feedOf(place.uid);
-    const body = items.length ? h("div", { class: "cst-cards" }, items.map(cardOf)) : emptyLine(query ? t("No articles match.") : stateNow() === "unread" ? t("Nothing new here. You are up to date.") : t("No articles yet."));
+  // A webcomic whose Details gather its episodes into chapters shows them under their chapter (plugins/curocast/episodes.py).
+  const chapterMaps = new Map();
+  function chapterMap(f) {
+    if (!f || !f.chapters) return null;
+    const key = f.uid + "|" + f.chapters;
+    if (!chapterMaps.has(key)) {
+      chapterMaps.set(key, null);
+      call("GET", "/curocast/data/feeds/" + encodeURIComponent(f.uid) + "/chapters").then((got) => {
+        const map = new Map();
+        got.chapters.forEach((c) => c.episodes.forEach((uid) => map.set(uid, c)));
+        chapterMaps.set(key, map);
+        if (place.name === "feed" && place.uid === f.uid) paintList();
+      }).catch(() => chapterMaps.delete(key));
+    }
+    return chapterMaps.get(key);
+  }
+  const chapterName = (c) => [c.volume ? t("Volume %(n)s", { n: c.volume }) : "", t("Chapter %(n)s", { n: c.number })].filter(Boolean).join(" · ");
+  function cardsBody(f) {
+    const map = chapterMap(f);
+    if (!map) return h("div", { class: "cst-cards" }, items.map(cardOf));
+    const out = [];
+    let last = null, grid = null;
+    items.forEach((a) => {
+      const c = map.get(a.uid) || null;
+      if (!grid || c !== last) {
+        last = c;
+        grid = h("div", { class: "cst-cards" });
+        out.push(h("div", { class: "cst-day cst-chapter" }, c ? chapterName(c) : t("Not in a chapter")), grid);
+      }
+      grid.append(cardOf(a));
+    });
+    return h("div", { class: "cst-chapters" }, out);
+  }
+  function paintCards(look) {
+    const f = place.name === "feed" ? feedOf(place.uid) : null;
+    const body = items.length ? cardsBody(f) : emptyLine(query ? t("No articles match.") : stateNow() === "unread" ? t("Nothing new here. You are up to date.") : t("No articles yet."));
     const tracked = f && f.track_uid ? h("a", { class: "btn btn-sm", href: "/curotrack#/item/" + encodeURIComponent(f.track_uid) }, icon("list-checks"), t("Open in Tracker")) : null;
-    view.className = "cst-main is-wide cst-pictures" + (f && f.shape === "pictures" ? " is-art" : "");
+    view.className = "cst-main is-wide cst-pictures" + (look && look.shape === "pictures" ? " is-art" : "");
     keepingPlace(() => view.replaceChildren(h("section", { class: "cst-list", "aria-label": t("Articles") }, listHead(), tracked ? h("div", { class: "cst-cards-tools" }, tracked) : null, body,
       next ? moreFoot(() => loadItems(true)) : null)));
   }
@@ -720,6 +781,19 @@
         return true;
       } });
   }
+  async function bringArchive(f) {
+    try {
+      if (!f.archive) await call("PATCH", "/curocast/data/feeds/" + encodeURIComponent(f.uid), { archive: true });  // turning it on starts it
+      else await call("POST", "/curocast/data/feeds/" + encodeURIComponent(f.uid) + "/archive");
+      cd.toast(t("Bringing every earlier episode into Tracker. The bell shows how far it is."), { level: "quiet" });
+      await loadSide();
+    } catch (e) { fail(e); }
+  }
+  // Every episode saved as the one comic file of the feed's Manga entry in Tracker, chapter by chapter (episodes.to_tracker).
+  async function saveComic(f) {
+    if (!(await cd.confirm(t("Save every episode of %(name)s in Tracker as one comic? Its pages are fetched now, which can take a while; the bell shows how far it is.", { name: f.title }), { confirmLabel: t("Save in Tracker") }))) return;
+    try { await call("POST", "/curocast/data/feeds/" + encodeURIComponent(f.uid) + "/to-tracker"); cd.toast(t("Saving in Tracker. The bell shows how far it is."), { level: "quiet" }); await loadSide(); } catch (e) { fail(e); }
+  }
   async function untrack(f) {
     try { await call("DELETE", "/curocast/data/feeds/" + encodeURIComponent(f.uid) + "/track"); cd.toast(t("No longer listed in Tracker. The entry stays."), { level: "quiet" }); await loadSide(); render(); } catch (e) { fail(e); }
   }
@@ -769,6 +843,9 @@
     ...(f.track_uid ? [{ label: t("Open in Tracker"), icon: "list-checks", onSelect: () => { location.href = "/curotrack#/item/" + encodeURIComponent(f.track_uid); } },
       { label: t("Stop listing in Tracker"), icon: "list-x", onSelect: () => untrack(f) }]
       : f.shape === "episodes" ? [{ label: t("List in Tracker…"), icon: "list-plus", onSelect: () => trackWindow(f) }] : []),
+    ...(f.shape === "episodes" || f.archive ? [
+      { label: t("Bring every earlier episode"), icon: "library", onSelect: () => bringArchive(f) },
+      { label: f.archive && f.track_uid ? t("Update the comic in Tracker") : t("Save in Tracker as a comic"), icon: "book-down", onSelect: () => saveComic(f) }] : []),
     pinItem(f),
     { label: t("Stop following"), icon: "trash", danger: true, onSelect: () => unfollow(f) }];
   // Pinned to the sidebar: only the favourites stay there (István 2026-12-31).
@@ -957,6 +1034,8 @@
   }
   const SHAPES = ["articles", "pictures", "episodes", "videos", "posts"];
   const SHAPE_NAMES = { articles: t("Articles"), pictures: t("Pictures"), episodes: t("Episodes"), videos: t("Videos"), posts: t("Posts") };
+  const kindName = (k) => (k === "podcast" ? t("Podcasts") : SHAPE_NAMES[k] || k);
+  const KIND_ICONS = { articles: "newspaper", pictures: "image", episodes: "book-open", videos: "circle-play", posts: "message-square", podcast: "mic" };
   async function feedWindow(f) {
     let kept = { importance: ["high", "medium", "low"], keep: [50, 100, 200, 500, 1000] };
     try { kept = await call("GET", "/curocast/data/settings"); } catch (e) { /* the usual choices */ }
@@ -971,6 +1050,18 @@
     // How the page shows it (plugins/curocast/kinds.py): guessed from the address and what the feed holds, unless picked here.
     const guessed = f.shape_pick ? "" : f.shape;
     const shownAs = pick(t("Shown as"), ["", ...SHAPES], f.shape_pick || "", (v) => (v ? SHAPE_NAMES[v] : guessed ? t("Guessed: %(shape)s", { shape: SHAPE_NAMES[guessed] || guessed }) : t("Guessed")));
+    // What the reader keeps of its text (István 2027-01-02, plugins/curocast/fulltext.py tidy): every feed loses menus, link lists,
+    // tag lines and the site's logo; Strict also lines that are mostly links and pictures leading elsewhere; or only the pictures.
+    const text = f.kind === "podcast" ? null : pick(t("Text kept"), ["", "strict", "pictures"], f.tidy || "", (v) => ({ "": t("The article"), strict: t("Strict"), pictures: t("Only the pictures") }[v]));
+    const links = f.kind === "podcast" ? null : pick(t("Links"), [true, false], f.links !== false, (v) => (v ? t("Keep") : t("As plain words")));
+    // A webcomic's whole run (plugins/curocast/episodes.py): every episode from the first, each whole, and its chapters.
+    const comicLike = f.kind !== "podcast" && (f.shape === "episodes" || f.shape === "pictures" || f.archive);
+    const archive = comicLike ? pick(t("Episodes"), [false, true], !!f.archive, (v) => (v ? t("Every episode, kept in Tracker") : t("What the feed sends"))) : null;
+    const rules = [{ value: "", label: t("Each episode alone") }, { value: "auto", label: t("By the titles") }];
+    if (f.chapters && f.chapters !== "auto") rules.push({ value: f.chapters, label: f.chapters });
+    const chapters = comicLike ? cd("choice", { mode: "single", label: t("Chapters"), "allow-new": true, search: "always",
+      options: rules.map((r) => ({ ...r, checked: r.value === (f.chapters || "") })) }) : null;
+    if (chapters) chapters.make();
     const w = cd.window({ title: f.title || host(f.url), kind: "view", className: "cst-feed-window", done: t("Done"), cancel: false,
       menu: [{ label: t("Look for new articles"), icon: "refresh-cw", onSelect: () => refreshFeed(f) }, null, ...pictureEntries(f), null,
         { label: t("Stop following"), icon: "trash", danger: true, onSelect: () => { w.close(true); unfollow(f); } }],
@@ -979,12 +1070,20 @@
         cd.openRow("hash", t("Keyword"), keyword),
         cd.openRow("flag", t("Importance"), importance),
         f.kind === "podcast" ? null : cd.openRow("layout-grid", t("Shown as"), shownAs),
+        text ? cd.openRow("filter", t("Text kept"), text) : null,
+        links ? cd.openRow("link", t("Links"), links) : null,
+        archive ? cd.openRow("library", t("Episodes"), archive) : null,
+        f.archive && f.archive_note ? cd.openRow("info", t("Earlier episodes"), h("span", { class: "cst-line-sub" }, f.archive_note)) : null,
+        chapters ? cd.openRow("book-open", t("Chapters"), chapters) : null,
         cd.openRow("archive", t("Articles kept"), keep),
         cd.openRow("refresh-cw", t("Look for new"), every),
         cd.openRow("rss", t("Address"), h("span", { class: "cst-line-sub" }, f.url))),
         inCollections ? h("div", { class: "cst-group" }, t("Collections")) : null, inCollections],
       submit: async () => {
-        await call("PATCH", "/curocast/data/feeds/" + encodeURIComponent(f.uid), { title: name.value.trim(), keyword: String(keyword.value || "").trim(), importance: importance.picked(), keep_limit: keep.picked(), every_pick: every.picked(), ...(f.kind === "podcast" ? {} : { shape_pick: shownAs.picked() }) });
+        await call("PATCH", "/curocast/data/feeds/" + encodeURIComponent(f.uid), { title: name.value.trim(), keyword: String(keyword.value || "").trim(), importance: importance.picked(), keep_limit: keep.picked(), every_pick: every.picked(), ...(f.kind === "podcast" ? {} : { shape_pick: shownAs.picked(), tidy: text.picked(), links: links.picked() }),
+          ...(comicLike ? { archive: archive.picked(), chapters: String(chapters.value || "").trim() } : {}) });
+        texts.clear();  // what the reader keeps may have changed: the open texts are asked again
+        if (comicLike && archive.picked() && !f.archive) cd.toast(t("Bringing every earlier episode into Tracker. The bell shows how far it is."), { level: "quiet" });
         if (inCollections) await fileSource(f.uid, inCollections.value());
         await loadSide();
         render();
@@ -1055,7 +1154,8 @@
   const sourceName = (uid) => { const x = sourceOf(uid); return x ? x.title || host(x.url) : ""; };
   function collectionSub(c) {
     const n = gathered(c).length;
-    return [n ? t("%(num)s sources", { num: n }) : t("Gathers nothing yet"), c.keywords && c.keywords.length ? t("keywords: %(words)s", { words: c.keywords.join(", ") }) : ""].filter(Boolean).join(" · ");
+    return [n ? t("%(num)s sources", { num: n }) : t("Gathers nothing yet"), c.keywords && c.keywords.length ? t("keywords: %(words)s", { words: c.keywords.join(", ") }) : "",
+      c.kinds && c.kinds.length ? t("kinds: %(kinds)s", { kinds: c.kinds.map(kindName).join(", ") }) : ""].filter(Boolean).join(" · ");
   }
   function collectionsPage() {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1090,9 +1190,9 @@
   const sourcePicture = (x) => (x.podcast ? cover(x.has_image ? x.uid : "", x.name, "is-side") : tile(x.uid, x.name));
   const knownKeywords = () => [...new Set([...side.feeds, ...side.shows].map((x) => (x.keyword || "").trim().toLowerCase()).filter(Boolean))].sort();
   function collectionWindow(c) {
-    let picked = c.sources.slice(), words = (c.keywords || []).slice(), glyph = c.icon || "";
+    let picked = c.sources.slice(), words = (c.keywords || []).slice(), glyph = c.icon || "", gathers = (c.kinds || []).slice();
     const name = h("input", { type: "text", autocomplete: "off", value: c.name });
-    const look = cd("look", { label: t("Icon"), icon: glyph, icons: COLLECTION_ICONS.join(","), "default-icon": "layers", "none-icon": t("Default") });
+    const look = cd("look", { label: t("Icon"), icon: glyph, icons: COLLECTION_ICONS.join(","), "default-icon": collectionIcon({ ...c, icon: "" }), "none-icon": t("Default") });
     look.make();
     look.addEventListener("change", () => { glyph = (look.value && look.value.icon) || ""; });
     const keywords = cd("choice", { mode: "names", label: t("Keywords"), empty: t("None"), "allow-new": true, search: "always" });
@@ -1101,17 +1201,27 @@
     keywords.addEventListener("cd-open", fillKeywords);
     keywords.make();
     fillKeywords();
-    // What it gathers: the ones picked by hand (each with its X), then those its keywords bring (they leave with the keyword).
+    // Kinds gather by themselves too (István 2027-01-02): Videos brings every YouTube feed, Episodes every webcomic, now and later.
+    const kinds = cd("choice", { mode: "select", label: t("Kinds"), empty: t("None"),
+      options: [...SHAPES, "podcast"].map((k) => ({ value: k, label: kindName(k), checked: gathers.includes(k) })) });
+    kinds.addEventListener("change", () => { gathers = kinds.value.slice(); paintGathered(); });
+    kinds.make();
+    // What it gathers: the ones picked by hand (each with its X), then those its keywords or kinds bring (they leave with them).
     const gatheredRows = h("div", { class: "vi-rows" });
     let showAllMine = false;
-    const brought = () => sourcesNow().filter((x) => !picked.includes(x.uid) && words.includes((x.keyword || "").trim().toLowerCase()));
+    const byWordOf = (x) => words.includes((x.keyword || "").trim().toLowerCase());
+    const kindOf = (x) => (x.podcast ? "podcast" : x.shape || "articles");
+    const brought = () => sourcesNow().filter((x) => !picked.includes(x.uid) && (byWordOf(x) || gathers.includes(kindOf(x))));
     function paintGathered() {
       const all = sourcesNow();
       const mine = all.filter((x) => picked.includes(x.uid));
       const SHOWN = 8;
       const mineShown = showAllMine || mine.length <= SHOWN + 1 ? mine : mine.slice(0, SHOWN);
-      const byWord = {};
-      brought().forEach((x) => { const k = (x.keyword || "").trim().toLowerCase(); (byWord[k] = byWord[k] || []).push(x); });
+      const byWord = {}, byKind = {};
+      brought().forEach((x) => {
+        if (gathers.includes(kindOf(x))) (byKind[kindOf(x)] = byKind[kindOf(x)] || []).push(x);
+        else { const k = (x.keyword || "").trim().toLowerCase(); (byWord[k] = byWord[k] || []).push(x); }
+      });
       const rows = [...mineShown.map((x) => h("div", { class: "vi-row cst-gathered" }, h("span", { class: "vi-k" }, sourcePicture(x), h("span", { class: "cst-gathered-name" }, x.name)),
         h("span", { class: "cst-gathered-end" }, h("span", { class: "cst-gathered-sub" }, x.podcast ? t("Podcast") : t("Feed")),
           iconBtn("x", t("Take out"), () => { picked = picked.filter((u) => u !== x.uid); paintGathered(); })))),
@@ -1120,7 +1230,11 @@
         // Those a keyword brings fold into one row each: the keyword, how many, and their names.
         ...Object.keys(byWord).sort().map((k) => h("div", { class: "vi-row cst-gathered" }, h("span", { class: "vi-k" }, h("span", { class: "cst-col-icon" }, icon("hash")),
           h("span", { class: "cst-gathered-name" }, k, h("span", { class: "cst-gathered-sub" }, " · " + byWord[k].map((x) => x.name).join(", ")))),
-          h("span", { class: "cst-gathered-end" }, h("span", { class: "cst-gathered-sub" }, t("%(num)s by keyword", { num: byWord[k].length })))))].filter(Boolean);
+          h("span", { class: "cst-gathered-end" }, h("span", { class: "cst-gathered-sub" }, t("%(num)s by keyword", { num: byWord[k].length }))))),
+        // and those a kind brings, one row each: the kind, their names, how many
+        ...gathers.filter((k) => byKind[k]).map((k) => h("div", { class: "vi-row cst-gathered" }, h("span", { class: "vi-k" }, h("span", { class: "cst-col-icon" }, icon(KIND_ICONS[k] || "layers")),
+          h("span", { class: "cst-gathered-name" }, kindName(k), h("span", { class: "cst-gathered-sub" }, " · " + byKind[k].map((x) => x.name).join(", ")))),
+          h("span", { class: "cst-gathered-end" }, h("span", { class: "cst-gathered-sub" }, t("%(num)s by kind", { num: byKind[k].length })))))].filter(Boolean);
       const add = h("div", { class: "vf-add-detail" }, h("button", { type: "button", class: "action-menu-trigger vf-add-detail-btn" }, icon("plus"), h("span", {}, t("Add feeds and podcasts"))));
       add.firstChild.addEventListener("click", () => findSources(picked, brought().map((x) => x.uid), (chosen) => { picked = chosen; paintGathered(); }));
       gatheredRows.replaceChildren(...rows, add);
@@ -1130,10 +1244,10 @@
     cd.window({ title: c.name, kind: "view", done: t("Done"), cancel: false, className: "cst-collection-window",
       menu: [{ label: t("Open"), icon: "layers", onSelect: () => { location.hash = "#/col/" + encodeURIComponent(c.uid); } },
         { label: t("Delete the collection"), icon: "trash", danger: true, onSelect: () => deleteCollection(c) }],
-      body: [cd.rows(t("Collection"), cd.openRow("type", t("Name"), name), cd.openRow("smile", t("Icon"), look), cd.openRow("hash", t("Keywords"), keywords)), gathered],
+      body: [cd.rows(t("Collection"), cd.openRow("type", t("Name"), name), cd.openRow("smile", t("Icon"), look), cd.openRow("hash", t("Keywords"), keywords), cd.openRow("shapes", t("Kinds"), kinds)), gathered],
       submit: async () => {
         if (!name.value.trim()) { cd.toast(t("Give the collection a name"), { variant: "error" }); return false; }
-        await call("PATCH", "/curocast/data/collections/" + encodeURIComponent(c.uid), { name: name.value.trim(), icon: glyph, keywords: words, sources: picked });
+        await call("PATCH", "/curocast/data/collections/" + encodeURIComponent(c.uid), { name: name.value.trim(), icon: glyph, keywords: words, kinds: gathers, sources: picked });
         await loadSide();
         render();
         return true;

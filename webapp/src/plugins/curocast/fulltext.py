@@ -122,6 +122,9 @@ class _Cleaner:
         out: dict[str, Any] = {"n": self.pictures.index(url)}
         if el.attrs.get("alt"):
             out["alt"] = el.attrs["alt"][:300]
+        w, h = (el.attrs.get("width") or "").split(".")[0], (el.attrs.get("height") or "").split(".")[0]
+        if w.isdigit() and h.isdigit() and 16 <= int(w) <= 10000 and 16 <= int(h) <= 20000:  # room kept for it before it comes
+            out["w"], out["h"] = int(w), int(h)
         return ["img", out, []]
 
     def nodes(self, el: _Element, pre: bool = False) -> list[Node]:
@@ -319,3 +322,126 @@ flat = _flat
 
 def host(url: str) -> str:
     return (urlparse(url).hostname or "").lower()
+
+
+# ---- what a feed keeps of its text (István 2027-01-02: "filter out junk", harder per feed, links off, only the pictures) ----
+
+TIDY = ("", "strict", "pictures")  # "" = the usual clean-up every feed gets; picked per feed in its Details
+_LISTS = ("ul", "ol", "dl")
+_LEAD_IN = re.compile(r"[:：]\s*$")
+# WordPress's line under each article of its feed ("The post X appeared first on Y."): a signature, not the article
+SIGNATURE = re.compile(r"^\s*(?:the post .{1,400} appeared first on .{1,200}|articolul .{1,400} apare prima dat[ăa] [îi]n .{1,200})\.?\s*$", re.IGNORECASE | re.DOTALL)
+
+
+def _link_share(node: Node) -> tuple[int, int, int]:
+    """(letters, letters inside links, links) of a node."""
+    if isinstance(node, str):
+        n = len(node.strip())
+        return n, 0, 0
+    if node[0] == "a":
+        n = len(_flat(node[2]).strip())
+        return n, n, 1
+    total = linked = links = 0
+    for kid in node[2]:
+        a, b, c = _link_share(kid)
+        total, linked, links = total + a, linked + b, links + c
+    return total, linked, links
+
+
+def _is_link_list(node: Node) -> bool:
+    """A list whose items are links and little else: a menu, a table of contents, "read also", an archive."""
+    items = [k for k in node[2] if isinstance(k, list) and k[0] in ("li", "dt", "dd")]
+    if len(items) < 2:
+        return False
+    shares = [_link_share(i) for i in items]
+    return all(links >= 1 and linked >= 0.7 * total for total, linked, links in shares)
+
+
+def _is_link_line(node: Node, strict: bool) -> bool:
+    """A paragraph made of links: "Tags: a, b, c", a row of share links; with `strict` also one that is mostly links, or a lone short link."""
+    total, linked, links = _link_share(node)
+    if not links or not total:
+        return False
+    if links >= 2 and linked >= 0.75 * total and total < 600:
+        return True
+    if strict:
+        return linked >= 0.5 * total or (links == 1 and linked >= 0.9 * total and total < 90)
+    return False
+
+
+def _only_picture_link(node: Node) -> bool:
+    return isinstance(node, list) and node[0] == "a" and bool(node[2]) and all(isinstance(k, list) and k[0] == "img" or isinstance(k, str) and not k.strip() for k in node[2])
+
+
+def _home(href: str) -> bool:
+    return urlparse(href).path in ("", "/")
+
+
+_PICTURE_FILE = re.compile(r"\.(?:jpe?g|png|webp|gif|avif)(?:[?#].*)?$", re.IGNORECASE)
+
+
+def _tidy_nodes(nodes: list[Node], strict: bool) -> list[Node]:
+    out: list[Node] = []
+    dropped_after: list[int] = []  # where a block was dropped, so the "Read also:" line before it goes too
+    for n in nodes:
+        if isinstance(n, str):
+            out.append(n)
+            continue
+        tag = n[0]
+        if tag == "a" and _only_picture_link(n):
+            href = n[1].get("href", "")
+            if _home(href) or (strict and not _PICTURE_FILE.search(href)):  # the site's logo; with strict, a picture that leads elsewhere (a promo)
+                continue
+        if tag in _LISTS and _is_link_list(n):
+            dropped_after.append(len(out))
+            continue
+        if tag == "p" and SIGNATURE.match(_flat(n[2])):
+            continue
+        if tag in ("p", "h4", "h3", "figcaption", "dd", "dt") and _is_link_line(n, strict):
+            dropped_after.append(len(out))
+            continue
+        if strict and tag == "table" and _link_share(n)[1] > 0.5 * max(_link_share(n)[0], 1):
+            continue
+        if tag == "img":
+            out.append(n)
+            continue
+        kids = _tidy_nodes(n[2], strict)
+        if tag not in ("br", "hr", "td", "th") and not _has_content(kids):
+            continue
+        out.append([tag, n[1], kids])
+    for at in sorted(set(dropped_after), reverse=True):  # a short lead-in ("Mai puteți citi:", "Related") right before a dropped list or line
+        if 0 < at <= len(out) and isinstance(out[at - 1], list) and out[at - 1][0] in ("p", "h2", "h3", "h4"):
+            line = _flat(out[at - 1][2]).strip()
+            if len(line) < 60 and (_LEAD_IN.search(line) or out[at - 1][0] != "p"):
+                out.pop(at - 1)
+    return out
+
+
+def _unlinked(nodes: list[Node]) -> list[Node]:
+    out: list[Node] = []
+    for n in nodes:
+        if isinstance(n, list) and n[0] == "a":
+            out += _unlinked(n[2])
+        elif isinstance(n, list):
+            out.append([n[0], n[1], _unlinked(n[2])])
+        else:
+            out.append(n)
+    return _joined(out)
+
+
+def _pictures_in(nodes: list[Node]) -> list[Node]:
+    out: list[Node] = []
+    for n in nodes:
+        if isinstance(n, list):
+            out += [n] if n[0] == "img" else _pictures_in(n[2])
+    return out
+
+
+def tidy(tree: list[Node], level: str = "", links: bool = True) -> list[Node]:
+    """What a feed's reader shows of an article's tree: menus, link lists, tag lines and the site's logo out ("" for every feed);
+    `strict` also takes out paragraphs that are mostly links, lone short links and pictures that lead to other pages; `pictures`
+    keeps the pictures alone. Without `links` a link shows as its words."""
+    if level == "pictures":
+        return _pictures_in(_tidy_nodes(tree, False))  # the logo and the link lists go first
+    out = _tidy_nodes(tree, level == "strict")
+    return out if links else _unlinked(out)

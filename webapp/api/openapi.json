@@ -6929,6 +6929,14 @@
       "title": "Keywords",
       "type": "array"
      },
+     "kinds": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Kinds",
+      "type": "array"
+     },
      "name": {
       "title": "Name",
       "type": "string"
@@ -19795,6 +19803,189 @@
     "title": "PlaylistBody",
     "type": "object"
    },
+   "PodcastEpisode": {
+    "description": "A podcast's episode (feature feeds.podcasts); `show` is the uid of its podcast. `duration` and `position` are seconds; the place\ngoes back to 0 once heard to the end. `new`: it still calls for attention; `read` and `played` come together by hearing it.",
+    "properties": {
+     "audio_bytes": {
+      "title": "Audio Bytes",
+      "type": "integer"
+     },
+     "audio_type": {
+      "title": "Audio Type",
+      "type": "string"
+     },
+     "duration": {
+      "title": "Duration",
+      "type": "integer"
+     },
+     "has_audio": {
+      "title": "Has Audio",
+      "type": "boolean"
+     },
+     "heard_at": {
+      "title": "Heard At",
+      "type": "string"
+     },
+     "link": {
+      "title": "Link",
+      "type": "string"
+     },
+     "new": {
+      "title": "New",
+      "type": "boolean"
+     },
+     "played": {
+      "title": "Played",
+      "type": "boolean"
+     },
+     "position": {
+      "title": "Position",
+      "type": "integer"
+     },
+     "published": {
+      "title": "Published",
+      "type": "string"
+     },
+     "read": {
+      "title": "Read",
+      "type": "boolean"
+     },
+     "show": {
+      "title": "Show",
+      "type": "string"
+     },
+     "show_title": {
+      "title": "Show Title",
+      "type": "string"
+     },
+     "starred": {
+      "title": "Starred",
+      "type": "boolean"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "uid": {
+      "title": "Uid",
+      "type": "string"
+     }
+    },
+    "required": [
+     "uid",
+     "show",
+     "show_title",
+     "title",
+     "link",
+     "published",
+     "summary",
+     "audio_type",
+     "audio_bytes",
+     "duration",
+     "position",
+     "played",
+     "new",
+     "read",
+     "starred",
+     "heard_at",
+     "has_audio"
+    ],
+    "title": "PodcastEpisode",
+    "type": "object"
+   },
+   "PodcastEpisodeBody": {
+    "properties": {
+     "new": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New"
+     },
+     "played": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Played"
+     },
+     "starred": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Starred"
+     }
+    },
+    "title": "PodcastEpisodeBody",
+    "type": "object"
+   },
+   "PodcastEpisodes": {
+    "description": "`next` is what `before` takes for the page after this one, empty at the end.",
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PodcastEpisode"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next": {
+      "title": "Next",
+      "type": "string"
+     }
+    },
+    "required": [
+     "items",
+     "next"
+    ],
+    "title": "PodcastEpisodes",
+    "type": "object"
+   },
+   "PodcastPlaceBody": {
+    "properties": {
+     "duration": {
+      "default": 0,
+      "description": "seconds the audio really lasts, when the player knows",
+      "minimum": 0,
+      "title": "Duration",
+      "type": "number"
+     },
+     "ended": {
+      "default": false,
+      "description": "played to the very end",
+      "title": "Ended",
+      "type": "boolean"
+     },
+     "position": {
+      "description": "seconds into the episode",
+      "minimum": 0,
+      "title": "Position",
+      "type": "number"
+     }
+    },
+    "required": [
+     "position"
+    ],
+    "title": "PodcastPlaceBody",
+    "type": "object"
+   },
    "ProblemBody": {
     "properties": {
      "kind": {
@@ -29050,6 +29241,242 @@
      }
     },
     "summary": "List Collections",
+    "tags": [
+     "api-v1"
+    ]
+   }
+  },
+  "/api/v1/feeds/episodes": {
+   "get": {
+    "description": "The podcasts' episodes, newest first (feeds.podcasts). `state`: new, all, progress (started, not heard; the last heard first),\nsaved or heard; `show` keeps one podcast.",
+    "operationId": "listPodcastEpisodes",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "show",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Show",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "required": false,
+      "schema": {
+       "default": "new",
+       "title": "State",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "default": "",
+       "title": "Before",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PodcastEpisodes"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Episodes",
+    "tags": [
+     "api-v1"
+    ]
+   }
+  },
+  "/api/v1/feeds/episodes/{uid}": {
+   "patch": {
+    "description": "Heard or not (`played`, the place back to the start), new or not (`new`), saved or not (`starred`).",
+    "operationId": "markPodcastEpisode",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uid",
+      "required": true,
+      "schema": {
+       "title": "Uid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PodcastEpisodeBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PodcastEpisode"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mark Episode",
+    "tags": [
+     "api-v1"
+    ]
+   }
+  },
+  "/api/v1/feeds/episodes/{uid}/audio": {
+   "get": {
+    "description": "The episode's audio, fetched from its host by Curo as the player asks (Range passed on, so seeking works); the host never\nsees the phone.",
+    "operationId": "podcastAudio",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uid",
+      "required": true,
+      "schema": {
+       "title": "Uid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "audio/*": {
+        "schema": {
+         "format": "binary",
+         "type": "string"
+        }
+       }
+      },
+      "description": "The file"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Episode Audio",
+    "tags": [
+     "api-v1"
+    ]
+   }
+  },
+  "/api/v1/feeds/episodes/{uid}/place": {
+   "post": {
+    "description": "The player reports where it is, every few seconds while playing, on pause and at the end; past three quarters it is heard.",
+    "operationId": "setPodcastPlace",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uid",
+      "required": true,
+      "schema": {
+       "title": "Uid",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PodcastPlaceBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PodcastEpisode"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Episode Place",
     "tags": [
      "api-v1"
     ]

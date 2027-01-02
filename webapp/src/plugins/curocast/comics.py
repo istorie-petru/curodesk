@@ -172,6 +172,9 @@ def fetch_ahead(conn: sqlite3.Connection, uid: str, get=None, wait: bool = False
 
 def episode(conn: sqlite3.Connection, uid: str) -> dict[str, Any]:
     """What the reader shows: the article, its pages, the episodes before and after it in its feed, and the Tracker entry."""
+    from . import episodes
+
+    episodes.whole_pages(conn, uid)  # a Webtoons episode, when its feed brings episodes whole: all its pages, not the feed's two
     row = _row(conn, uid)
     out = feeds.item_of(row)
     order = "i.published {0}, i.uid {0}"
